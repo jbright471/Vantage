@@ -7,6 +7,7 @@ someone copies a single file out of a release bundle.
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import importlib.util
 from pathlib import Path
@@ -343,3 +344,66 @@ def test_every_python_script_runs_its_own_help() -> None:
         )
         assert result.returncode == 0, f"{name} --help failed: {result.stderr}"
         assert "usage:" in result.stdout
+
+
+# --- host compatibility ------------------------------------------------------
+
+
+OPERATOR_SCRIPTS = ["check_setup", "build_release", "rotate_agent_token", "rotate_control_plane_secrets"]
+
+
+@pytest.mark.parametrize("name", OPERATOR_SCRIPTS)
+def test_operator_scripts_parse_on_the_oldest_supported_python(name: str) -> None:
+    """These run on the operator's host, not in the pinned container.
+
+    The project targets 3.14 and ruff's formatter will happily emit 3.14-only
+    syntax, which is a SyntaxError on the Python a Debian or Ubuntu box ships.
+    An operator cannot verify a deployment with a script that will not parse.
+    """
+    source = (ROOT / "scripts" / f"{name}.py").read_text(encoding="utf-8")
+    ast.parse(source, feature_version=(3, 11))
+
+
+# --- secrets stay out of the report ------------------------------------------
+
+
+def test_compose_check_masks_secrets_before_calling_docker(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Compose errors are quoted into the report, so Compose must not see secrets."""
+    compose = tmp_path / "docker-compose.yml"
+    compose.write_text("services: {}\n", encoding="utf-8")
+
+    monkeypatch.setenv("VANTAGE_CONTROL_PLANE_TOKEN", "live-operator-token-must-not-escape")
+    monkeypatch.setenv("MY_API_KEY", "live-key-must-not-escape")
+    monkeypatch.setenv("VANTAGE_BIND_ADDRESS", "127.0.0.1")
+    monkeypatch.setattr(check_setup.shutil, "which", lambda _: "/usr/bin/docker")
+
+    seen: dict[str, str] = {}
+
+    def fake_run(*_args: object, env: dict[str, str] | None = None, **_kwargs: object) -> object:
+        seen.update(env or {})
+        return subprocess.CompletedProcess([], 0, "", "")
+
+    monkeypatch.setattr(check_setup.subprocess, "run", fake_run)
+    check_setup.check_compose(check_setup.Report(), compose, ["VANTAGE_CONTROL_PLANE_TOKEN"])
+
+    assert "live-operator-token-must-not-escape" not in seen.values()
+    assert "live-key-must-not-escape" not in seen.values()
+    assert seen["VANTAGE_CONTROL_PLANE_TOKEN"] == check_setup.PLACEHOLDER_VALUE
+    assert seen["MY_API_KEY"] == check_setup.PLACEHOLDER_VALUE
+    # Non-secret variables are passed through, or Compose cannot resolve them.
+    assert seen["VANTAGE_BIND_ADDRESS"] == "127.0.0.1"
+
+
+def test_auth_mode_report_never_echoes_the_configured_value(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A value read from the secrets file must not be printed back verbatim."""
+    env = tmp_path / ".env"
+    env.write_text("VANTAGE_AGENT_AUTH_MODE=not-a-mode-but-looks-like-a-secret\n", encoding="utf-8")
+    monkeypatch.setattr(check_setup.shutil, "which", lambda _: None)
+
+    check_setup.main(["--env-file", str(env), "--control-plane-url", "http://127.0.0.1:1"])
+
+    out = capsys.readouterr().out
+    assert "not-a-mode-but-looks-like-a-secret" not in out
+    assert "bearer, bearer_or_hmac, hmac" in out

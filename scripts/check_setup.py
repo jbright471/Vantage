@@ -19,6 +19,7 @@ import hmac
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import shutil
 import subprocess
@@ -28,7 +29,13 @@ import urllib.error
 from urllib.parse import urlsplit
 import urllib.request
 
+# urllib.error.URLError is itself an OSError; both are listed for the reader.
+UNREACHABLE = (urllib.error.URLError, OSError, ValueError)
+
 TRUTHY = {"1", "true", "yes", "on"}
+# Any variable whose name reads like a credential. Deliberately broad: a
+# false positive costs a placeholder in a subprocess, a miss leaks a secret.
+SECRET_NAME = re.compile(r"TOKEN|SECRET|KEY|PASSWORD|CREDENTIAL|PASSPHRASE", re.IGNORECASE)
 VALID_AUTH_MODES = {"bearer", "hmac", "bearer_or_hmac"}
 PLACEHOLDER_PREFIX = "setup-check-placeholder-token"
 PLACEHOLDER_VALUE = f"{PLACEHOLDER_PREFIX}-0000000000000000"
@@ -151,9 +158,14 @@ def check_compose(report: Report, compose_file: Path, placeholder_names: list[st
     if shutil.which("docker") is None:
         report.warn("Compose config", "skipped; docker is not on PATH")
         return
-    # Placeholders only so interpolation resolves. They are passed to this one
-    # subprocess and never written anywhere.
-    env = dict(os.environ)
+    # Compose needs these variables to exist so interpolation resolves; it does
+    # not need their real values. Every secret-looking name is replaced with a
+    # placeholder, so a Compose error message echoed into this report cannot
+    # carry a live secret out of the operator's environment.
+    env = {name: value for name, value in os.environ.items() if not SECRET_NAME.search(name)}
+    for name in os.environ:
+        if SECRET_NAME.search(name):
+            env[name] = PLACEHOLDER_VALUE
     for name in placeholder_names:
         env.setdefault(name, PLACEHOLDER_VALUE)
     result = subprocess.run(
@@ -255,11 +267,20 @@ def main(argv: list[str] | None = None) -> int:
     if session_key and session_key == control_plane_token:
         report.fail("Session signing key", "do not reuse the operator token as the session signing key")
 
-    auth_mode = configured(args.agent_auth_mode_env) or "hmac"
-    if auth_mode.lower() in VALID_AUTH_MODES:
+    # Resolved to one of the known modes before it is reported. Echoing the raw
+    # value back would print whatever the env file holds under that name.
+    auth_mode = next(
+        (mode for mode in VALID_AUTH_MODES if mode == (configured(args.agent_auth_mode_env) or "hmac").strip().lower()),
+        "",
+    )
+    if auth_mode:
         report.ok("Agent auth mode", f"{args.agent_auth_mode_env}={auth_mode}")
     else:
-        report.fail("Agent auth mode", f"unsupported {args.agent_auth_mode_env}={auth_mode}")
+        report.fail(
+            "Agent auth mode",
+            f"{args.agent_auth_mode_env} is not one of {', '.join(sorted(VALID_AUTH_MODES))}",
+        )
+        auth_mode = "hmac"
 
     check_secret(
         report,
@@ -311,14 +332,14 @@ def main(argv: list[str] | None = None) -> int:
     try:
         ready = get_json(f"{args.control_plane_url.rstrip('/')}/api/health/ready")
         report.ok("Control-plane readiness", f"status={ready.get('status')}")
-    except urllib.error.URLError, OSError, ValueError:
+    except UNREACHABLE:
         report.warn("Control-plane readiness", f"not reachable yet at {args.control_plane_url}")
 
     if args.remote_agent_url:
         health_url = f"{args.remote_agent_url.rstrip('/')}/health"
         headers: dict[str, str] = {}
         if agent_token:
-            if auth_mode.lower() in {"hmac", "bearer_or_hmac"}:
+            if auth_mode in {"hmac", "bearer_or_hmac"}:
                 headers = agent_hmac_headers(
                     "GET",
                     urlsplit(health_url).path or "/",
@@ -333,7 +354,7 @@ def main(argv: list[str] | None = None) -> int:
                 "Remote agent",
                 f"status={health.get('status')}, node_id={health.get('node_id')}, auth={auth_mode}",
             )
-        except urllib.error.URLError, OSError, ValueError:
+        except UNREACHABLE:
             report.fail("Remote agent", f"failed authenticated health check at {args.remote_agent_url}")
     else:
         report.warn("Remote agent", "not checked; pass --remote-agent-url http://<remote-agent-ip>:9110")
