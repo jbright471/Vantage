@@ -7,7 +7,9 @@ router = APIRouter()
 
 
 def operator_guide_path() -> Path:
-    return Path(__file__).resolve().parents[3] / "OPERATOR_GUIDE.md"
+    # Resolved from the package, so it works the same in a checkout and in
+    # the image, where Dockerfile.backend.prod copies this one file in.
+    return Path(__file__).resolve().parents[3] / "docs" / "OPERATOR_GUIDE.md"
 
 
 @router.get("/docs/operator-guide.md", response_class=PlainTextResponse)

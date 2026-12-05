@@ -54,7 +54,7 @@ docker compose down
 
 The current `docker-compose.yml` is development-oriented. It mounts local source directories into containers so FastAPI reload and Vite HMR stay fast.
 
-Use [docker-compose.prod.yml](./docker-compose.prod.yml) for a production-style deployment through Portainer or another Compose host. It builds immutable backend and frontend images, persists SQLite to a named volume, runs Alembic migrations before the backend starts, serves the frontend through Nginx, and wires container health checks.
+Use [docker-compose.prod.yml](../docker-compose.prod.yml) for a production-style deployment through Portainer or another Compose host. It builds immutable backend and frontend images, persists SQLite to a named volume, runs Alembic migrations before the backend starts, serves the frontend through Nginx, and wires container health checks.
 
 Production Compose publishes only the frontend on `VANTAGE_BIND_ADDRESS` (default `127.0.0.1`). The backend is reachable only through the internal Compose network and the frontend `/api` proxy. For trusted remote access, bind to a specific LAN/VPN interface and enforce host firewall rules; use `0.0.0.0` only when the host network policy already limits access.
 
@@ -69,7 +69,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.production up --build 
 
 The audit-signing option enables signed bundles during initial setup. Preserve that generated key so older bundles remain verifiable; omit the option during routine operator/session credential rotation unless you intentionally want to rotate the audit trust root.
 
-If you keep production values in a file, copy [.env.production.example](./.env.production.example) to `.env.production`, fill in real values, and run:
+If you keep production values in a file, copy [.env.production.example](../.env.production.example) to `.env.production`, fill in real values, and run:
 
 ```powershell
 docker compose -f docker-compose.prod.yml --env-file .env.production up --build -d
@@ -92,6 +92,32 @@ Production posture:
 - keep `VANTAGE_BIND_ADDRESS=127.0.0.1`, or select a specific trusted LAN/VPN interface
 - keep the backend on the internal Compose network and use the frontend `/api` proxy
 - use `/api/health/ready` as the backend deployment gate
+
+## Run One Backend Worker
+
+The backend is built to run as a single process, and the shipped image starts
+it that way. Several limits are held in process memory with no shared store
+behind them, so running more than one worker silently multiplies them instead
+of distributing them:
+
+| What | Where it lives | What N workers does |
+| --- | --- | --- |
+| Login failure count per client address | `backend/app/security/control_plane.py` | A client gets N times the failed logins before being blocked |
+| LLM requests per minute (`VANTAGE_LLM_REQUESTS_PER_MINUTE`) | `backend/app/security/resource_limits.py` | N times the configured rate reaches your models |
+| LLM concurrency lease (`VANTAGE_LLM_MAX_CONCURRENCY`) | `backend/app/security/resource_limits.py` | N times the configured concurrency |
+
+Nothing fails loudly when this happens — the limits simply stop meaning what
+the setting says, which is the kind of quiet divergence Vantage exists to make
+visible. Do not add `--workers` or a process manager in front of the backend,
+and do not scale the `backend` service to more than one replica.
+
+The remote agent's nonce replay cache (`agent/app/auth.py`) has the same
+property on each worker host. One agent process per node is the supported
+layout.
+
+Horizontal scaling would need these moved to a shared store. That is not in v1,
+and for a single operator watching a handful of machines it is not the
+bottleneck — the poll loop and SQLite are.
 
 ## Portainer Deployment Sketch
 
@@ -118,7 +144,7 @@ http://<host>:5173
 
 ## Setup Checks
 
-Use [scripts/check_setup.py](./scripts/check_setup.py) to validate the local deployment surface before trusting a stack:
+Use [scripts/check_setup.py](../scripts/check_setup.py) to validate the local deployment surface before trusting a stack:
 
 ```powershell
 python scripts/check_setup.py --env-file .env.production --compose-file docker-compose.prod.yml --remote-agent-url http://<remote-agent-ip>:9110 --control-plane-url http://<control-plane-host>:5173
@@ -158,7 +184,7 @@ Invoke-RestMethod http://<control-plane-host>:5173/api/integrations/reports/oper
   -Headers @{ "X-Vantage-Api-Key" = "<external-api-token>" }
 ```
 
-Use [docs/integrations/N8N_EXAMPLES.md](./docs/integrations/N8N_EXAMPLES.md) for scheduled pulls, webhook dispatch, router-log import, and Markdown report export examples.
+Use [docs/integrations/N8N_EXAMPLES.md](./integrations/N8N_EXAMPLES.md) for scheduled pulls, webhook dispatch, router-log import, and Markdown report export examples.
 
 If you do not use n8n or cron, enable the built-in report worker:
 
@@ -303,7 +329,7 @@ Current defaults:
 - keep at most `5000` snapshots per node
 - keep at least `1` snapshot per node
 
-Tune these in [config/vantage.bootstrap.toml](./config/vantage.bootstrap.toml).
+Tune these in [config/vantage.bootstrap.toml](../config/vantage.bootstrap.toml).
 
 ## Database Backup And Restore
 
