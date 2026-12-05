@@ -248,7 +248,7 @@
       "status": "fixed",
       "locations": [
         "deploy/agent/install.sh",
-        "OPERATIONS.md",
+        "docs/OPERATIONS.md",
         "frontend/src/features/onboarding/SetupWizardDrawer.tsx"
       ],
       "root_cause": "The documented install command accepted the long-lived shared agent token inline and new-install examples selected bearer mode.",

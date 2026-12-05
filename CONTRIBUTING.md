@@ -30,6 +30,12 @@ cd frontend
 npm run build
 ```
 
+Check which lines the backend tests actually reach:
+
+```powershell
+python -m pytest tests -q --cov=backend.app --cov-report=term-missing
+```
+
 Try the public-safe demo flow:
 
 ```powershell
@@ -82,7 +88,7 @@ Any contract change must update:
 - `agent/app/schemas.py`
 - `backend/app/collectors/remote.py`
 - relevant tests under `tests/agent/` and `tests/backend/`
-- [AGENT_CONTRACT.md](./AGENT_CONTRACT.md)
+- [AGENT_CONTRACT.md](./docs/AGENT_CONTRACT.md)
 
 Backward compatibility matters because remote agents may be deployed independently from the control plane.
 
@@ -128,10 +134,10 @@ Production packaging files include:
 - [scripts/check_setup.py](./scripts/check_setup.py)
 - [scripts/build_release.py](./scripts/build_release.py)
 - [deploy/agent/](./deploy/agent)
-- [.github/workflows/release.yml](./.github/workflows/release.yml)
-- [.github/workflows/security.yml](./.github/workflows/security.yml)
+- [.github/workflows/release.yml](.github/workflows/release.yml)
+- [.github/workflows/security.yml](.github/workflows/security.yml)
 
-When changing deployment behavior, update [OPERATIONS.md](./OPERATIONS.md), [PORTAINER.md](./PORTAINER.md), [RELEASE.md](./RELEASE.md), and [SECURITY.md](./SECURITY.md) as needed.
+When changing deployment behavior, update [OPERATIONS.md](./docs/OPERATIONS.md), [PORTAINER.md](./docs/PORTAINER.md), [RELEASE.md](./docs/RELEASE.md), and [SECURITY.md](./SECURITY.md) as needed.
 
 Verify production packaging:
 

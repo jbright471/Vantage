@@ -6,7 +6,7 @@ The examples use generic hostnames and addresses. Replace `<control-plane-host>`
 
 ## What Portainer Runs
 
-Use [docker-compose.prod.yml](./docker-compose.prod.yml). The production stack:
+Use [docker-compose.prod.yml](../docker-compose.prod.yml). The production stack:
 
 - builds an immutable FastAPI backend image
 - runs `alembic upgrade head` before backend startup
@@ -80,7 +80,7 @@ The public example registers only the local `control-plane` node. Keep or rename
 2. Go to `Stacks`.
 3. Choose `Add stack`.
 4. Name the stack `vantage`.
-5. Paste or reference [docker-compose.prod.yml](./docker-compose.prod.yml).
+5. Paste or reference [docker-compose.prod.yml](../docker-compose.prod.yml).
 6. Add the required environment variables.
 7. Deploy the stack.
 
