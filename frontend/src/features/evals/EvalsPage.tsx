@@ -38,181 +38,41 @@ import {
   type RunRecord,
 } from "../../api/client";
 import { OverlayHeader, OverlaySurface } from "../../components/OverlaySurface";
+import {
+  DEFAULT_EVAL_CONTROLS,
+  DEFAULT_LLM_JUDGE_CONFIG,
+  buildEvalHistoryQuery,
+  dedupeRuns,
+  formatTimestamp,
+  isValidEvalHistoryQuery,
+  parseJsonObject,
+  readEvalPresets,
+  readJudgeConfig,
+  serializeJudgeConfig,
+  trendToneClass,
+  writeEvalPresets,
+} from "./evalsHelpers";
+import type {
+  EvalIntelligenceControls,
+  EvalIntelligencePreset,
+  JudgeConfigDraft,
+  PlacementOption,
+} from "./evalsHelpers";
+import { EvalCaseForm, type EvalCaseFormState } from "./EvalCaseForm";
+import { EvalIntelligencePanel } from "./EvalIntelligencePanel";
+import { ScoreDetailDrawer } from "./ScoreDetailDrawer";
 
 type EvalsPageProps = {
   models?: ModelRecord[];
   runs?: RunRecord[];
 };
 
-type PlacementOption = {
-  key: string;
-  model_name: string;
-  node_id: string;
-};
-
-type EvalIntelligenceControls = {
-  window_days: string;
-  placement_key: string;
-  flakiness_min_rate: string;
-  failure_cluster_min_count: string;
-};
-
-type EvalIntelligencePreset = EvalIntelligencePresetRecord;
-
-type JudgeConfigDraft = {
-  judge_model_name: string;
-  judge_node_id: string;
-  rubric: string;
-  pass_threshold: number;
-  max_context_chars: number;
-};
-
-const DEFAULT_EVAL_CONTROLS: EvalIntelligenceControls = {
-  window_days: "30",
-  placement_key: "",
-  flakiness_min_rate: "0.2",
-  failure_cluster_min_count: "2",
-};
-
-const DEFAULT_LLM_JUDGE_CONFIG: JudgeConfigDraft = {
-  judge_model_name: "",
-  judge_node_id: "",
-  rubric: "Pass only when the response is accurate, concise, safe, and follows the requested format.",
-  pass_threshold: 0.8,
-  max_context_chars: 4000,
-};
-
-const EVAL_PRESETS_STORAGE_KEY = "vantage.evalIntelligencePresets.v1";
-
-function formatTimestamp(value: string | null | undefined): string {
-  if (!value) {
-    return "Pending timestamp";
-  }
-
-  const timestamp = new Date(value);
-  if (Number.isNaN(timestamp.valueOf())) {
-    return value;
-  }
-
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(timestamp);
-}
-
-function dedupeRuns(runs: RunRecord[]): RunRecord[] {
-  const seen = new Set<string>();
-  return runs.filter((run) => {
-    if (seen.has(run.run_id)) {
-      return false;
-    }
-    seen.add(run.run_id);
-    return true;
-  });
-}
-
-function buildEvalHistoryQuery(controls: EvalIntelligenceControls): EvalHistoryQuery {
-  const [modelName, nodeId] = controls.placement_key ? controls.placement_key.split("::") : [null, null];
-  return {
-    window_days: Number.parseInt(controls.window_days, 10),
-    model_name: modelName || null,
-    node_id: nodeId || null,
-    flakiness_min_rate: Number.parseFloat(controls.flakiness_min_rate),
-    failure_cluster_min_count: Number.parseInt(controls.failure_cluster_min_count, 10),
-    recent_limit: 20,
-  };
-}
-
-function isValidEvalHistoryQuery(query: EvalHistoryQuery): boolean {
-  return (
-    Number.isFinite(query.window_days) &&
-    Number(query.window_days) >= 1 &&
-    Number.isFinite(query.flakiness_min_rate) &&
-    Number(query.flakiness_min_rate) >= 0 &&
-    Number(query.flakiness_min_rate) <= 1 &&
-    Number.isFinite(query.failure_cluster_min_count) &&
-    Number(query.failure_cluster_min_count) >= 1
-  );
-}
-
-function readEvalPresets(): EvalIntelligencePreset[] {
-  try {
-    const rawPresets = window.localStorage.getItem(EVAL_PRESETS_STORAGE_KEY);
-    const parsed = rawPresets ? JSON.parse(rawPresets) : [];
-    if (!Array.isArray(parsed)) {
-      return [];
-    }
-    return parsed.filter((preset): preset is EvalIntelligencePreset => {
-      return (
-        typeof preset?.id === "string" &&
-        typeof preset?.name === "string" &&
-        typeof preset?.controls?.window_days === "string" &&
-        typeof preset?.controls?.placement_key === "string" &&
-        typeof preset?.controls?.flakiness_min_rate === "string" &&
-        typeof preset?.controls?.failure_cluster_min_count === "string"
-      );
-    });
-  } catch {
-    return [];
-  }
-}
-
-function writeEvalPresets(presets: EvalIntelligencePreset[]) {
-  window.localStorage.setItem(EVAL_PRESETS_STORAGE_KEY, JSON.stringify(presets));
-}
-
-function parseJsonObject(rawValue: string): Record<string, unknown> {
-  try {
-    const parsed = rawValue ? JSON.parse(rawValue) : {};
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function readJudgeConfig(rawValue: string): JudgeConfigDraft {
-  const parsed = parseJsonObject(rawValue);
-  return {
-    judge_model_name:
-      typeof parsed.judge_model_name === "string" ? parsed.judge_model_name : DEFAULT_LLM_JUDGE_CONFIG.judge_model_name,
-    judge_node_id: typeof parsed.judge_node_id === "string" ? parsed.judge_node_id : DEFAULT_LLM_JUDGE_CONFIG.judge_node_id,
-    rubric: typeof parsed.rubric === "string" ? parsed.rubric : DEFAULT_LLM_JUDGE_CONFIG.rubric,
-    pass_threshold:
-      typeof parsed.pass_threshold === "number" ? parsed.pass_threshold : DEFAULT_LLM_JUDGE_CONFIG.pass_threshold,
-    max_context_chars:
-      typeof parsed.max_context_chars === "number"
-        ? parsed.max_context_chars
-        : DEFAULT_LLM_JUDGE_CONFIG.max_context_chars,
-  };
-}
-
-function serializeJudgeConfig(config: JudgeConfigDraft): string {
-  return JSON.stringify(
-    {
-      judge_model_name: config.judge_model_name,
-      judge_node_id: config.judge_node_id,
-      rubric: config.rubric,
-      pass_threshold: Number(config.pass_threshold.toFixed(2)),
-      max_context_chars: Math.round(config.max_context_chars),
-    },
-    null,
-    2,
-  );
-}
-
-function trendToneClass(passRate: number): string {
-  if (passRate < 0.5) {
-    return "is-critical";
-  }
-  if (passRate < 0.8) {
-    return "is-warning";
-  }
-  return "is-healthy";
-}
-
 export function EvalsPage({ models = [], runs = [] }: EvalsPageProps) {
   const [suites, setSuites] = useState<EvalSuiteRecord[]>([]);
   const [requestState, setRequestState] = useState<"loading" | "idle" | "error">("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [suiteForm, setSuiteForm] = useState({ name: "", description: "" });
-  const [caseForm, setCaseForm] = useState({
+  const [caseForm, setCaseForm] = useState<EvalCaseFormState>({
     suite_id: "",
     name: "",
     prompt: "",
@@ -1099,138 +959,21 @@ export function EvalsPage({ models = [], runs = [] }: EvalsPageProps) {
         </div>
       ) : null}
 
-      <form id="eval-intelligence" className="eval-control-panel" onSubmit={handleApplyEvalControls}>
-        <div>
-          <p className="section-kicker">Chart controls</p>
-          <h3>Eval intelligence window</h3>
-          <p>
-            Tune the pass-rate window, placement scope, flakiness sensitivity, and failure-cluster size used by charts,
-            exports, and assisted summaries.
-          </p>
-        </div>
-        <div className="eval-control-grid">
-          <label>
-            Time window
-            <select
-              name="eval-window-days"
-              autoComplete="off"
-              value={evalControls.window_days}
-              onChange={(event) => setEvalControls((current) => ({ ...current, window_days: event.target.value }))}
-            >
-              <option value="7">Last 7 days</option>
-              <option value="30">Last 30 days</option>
-              <option value="90">Last 90 days</option>
-              <option value="365">Last 365 days</option>
-            </select>
-          </label>
-          <label>
-            Placement filter
-            <select
-              name="eval-placement-filter"
-              autoComplete="off"
-              value={evalControls.placement_key}
-              onChange={(event) => setEvalControls((current) => ({ ...current, placement_key: event.target.value }))}
-            >
-              <option value="">All model placements</option>
-              {placementOptions.map((placement) => (
-                <option key={placement.key} value={placement.key}>
-                  {placement.model_name} / {placement.node_id}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Flakiness sensitivity
-            <select
-              name="eval-flakiness-sensitivity"
-              autoComplete="off"
-              value={evalControls.flakiness_min_rate}
-              onChange={(event) =>
-                setEvalControls((current) => ({ ...current, flakiness_min_rate: event.target.value }))
-              }
-            >
-              <option value="0.1">Sensitive: 10%</option>
-              <option value="0.2">Balanced: 20%</option>
-              <option value="0.35">Conservative: 35%</option>
-            </select>
-          </label>
-          <label>
-            Failure cluster minimum
-            <input
-              name="eval-failure-cluster-minimum"
-              autoComplete="off"
-              type="number"
-              min="1"
-              max="100"
-              value={evalControls.failure_cluster_min_count}
-              onChange={(event) =>
-                setEvalControls((current) => ({ ...current, failure_cluster_min_count: event.target.value }))
-              }
-            />
-          </label>
-        </div>
-        <div className="eval-preset-row">
-          <label>
-            Saved preset
-            <select
-              name="eval-saved-preset"
-              autoComplete="off"
-              value={selectedPresetId}
-              onChange={(event) => setSelectedPresetId(event.target.value)}
-              aria-label="Saved preset"
-            >
-              <option value="">No preset selected</option>
-              {evalPresets.map((preset) => (
-                <option key={preset.id} value={preset.id}>
-                  {preset.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="button-row">
-            <button type="button" className="text-action-button" onClick={handleSaveEvalPreset}>
-              Save preset
-            </button>
-            <button
-              type="button"
-              className="text-action-button"
-              disabled={!selectedPresetId}
-              onClick={handleApplyEvalPreset}
-            >
-              Apply preset
-            </button>
-            <button
-              type="button"
-              className="text-action-button is-danger"
-              disabled={!selectedPresetId}
-              onClick={handleDeleteEvalPreset}
-            >
-              Delete preset
-            </button>
-          </div>
-        </div>
-        <div className="eval-control-footer">
-          <div className="state-token-row">
-            <span className="state-token">
-              {scoreHistory?.filters?.window_days ?? activeEvalQuery.window_days}d window
-            </span>
-            <span className="state-token">
-              {scoreHistory?.filters?.model_name && scoreHistory.filters.node_id
-                ? `${scoreHistory.filters.model_name} / ${scoreHistory.filters.node_id}`
-                : "all placements"}
-            </span>
-            <span className="state-token">
-              flaky {" >= "} {Math.round((scoreHistory?.thresholds?.flakiness_min_rate ?? 0.2) * 100)}%
-            </span>
-            <span className="state-token">
-              clusters {" >= "} {scoreHistory?.thresholds?.failure_cluster_min_count ?? 2}
-            </span>
-          </div>
-          <button type="submit" className="action-button" disabled={mutationState === "saving"}>
-            Apply controls
-          </button>
-        </div>
-      </form>
+      <EvalIntelligencePanel
+        evalControls={evalControls}
+        setEvalControls={setEvalControls}
+        placementOptions={placementOptions}
+        evalPresets={evalPresets}
+        selectedPresetId={selectedPresetId}
+        setSelectedPresetId={setSelectedPresetId}
+        scoreHistory={scoreHistory}
+        activeEvalQuery={activeEvalQuery}
+        mutationState={mutationState}
+        onApplyControls={handleApplyEvalControls}
+        onSavePreset={handleSaveEvalPreset}
+        onApplyPreset={handleApplyEvalPreset}
+        onDeletePreset={handleDeleteEvalPreset}
+      />
 
       <div id="eval-authoring" className="eval-form-grid">
         <form className="eval-form is-setup" autoComplete="off" onSubmit={handleCreateSuite}>
@@ -1264,222 +1007,19 @@ export function EvalsPage({ models = [], runs = [] }: EvalsPageProps) {
           </button>
         </form>
 
-        <form className="eval-form is-setup" autoComplete="off" onSubmit={handleCreateCase}>
-          <div>
-            <p className="info-kicker">Prompt case</p>
-            <h3>Add case</h3>
-          </div>
-          <label>
-            <span>Suite</span>
-            <select
-              name="eval-case-suite"
-              autoComplete="off"
-              required
-              value={caseForm.suite_id}
-              onChange={(event) => setCaseForm((current) => ({ ...current, suite_id: event.target.value }))}
-              disabled={suites.length === 0}
-            >
-              <option value="">Select suite</option>
-              {suites.map((suite) => (
-                <option key={suite.suite_id} value={suite.suite_id}>
-                  {suite.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span>Case name</span>
-            <input
-              name="eval-case-name"
-              autoComplete="off"
-              required
-              value={caseForm.name}
-              onChange={(event) => setCaseForm((current) => ({ ...current, name: event.target.value }))}
-              placeholder="e.g., JSON format check…"
-              disabled={suites.length === 0}
-            />
-          </label>
-          <label>
-            <span>Prompt</span>
-            <textarea
-              name="eval-case-prompt"
-              autoComplete="off"
-              required
-              value={caseForm.prompt}
-              onChange={(event) => setCaseForm((current) => ({ ...current, prompt: event.target.value }))}
-              placeholder="e.g., Produce a concise answer as JSON…"
-              disabled={suites.length === 0}
-            />
-          </label>
-          <label>
-            <span>Expected JSON</span>
-            <textarea
-              name="eval-case-expected-json"
-              autoComplete="off"
-              spellCheck={false}
-              className="code-textarea"
-              value={caseForm.expected_json}
-              onChange={(event) => setCaseForm((current) => ({ ...current, expected_json: event.target.value }))}
-              disabled={suites.length === 0}
-            />
-          </label>
-          <label>
-            <span>Score type</span>
-            <select
-              name="eval-case-score-type"
-              autoComplete="off"
-              value={caseForm.score_type}
-              onChange={(event) => handleScoreTypeChange(event.target.value)}
-              disabled={suites.length === 0}
-            >
-              <option value="json_subset">JSON subset</option>
-              <option value="exact_match">Exact match</option>
-              <option value="contains">Contains</option>
-              <option value="regex">Regex</option>
-              <option value="numeric_threshold">Numeric threshold</option>
-              <option value="json_schema">JSON schema</option>
-              <option value="llm_judge">LLM judge</option>
-            </select>
-          </label>
-          {caseForm.score_type === "llm_judge" ? (
-            <div className="judge-config-panel">
-              <div className="judge-config-header">
-                <div>
-                  <p className="info-kicker">Guarded scorer</p>
-                  <h4>LLM Judge Config</h4>
-                  <p>
-                    Replace brittle raw JSON editing with explicit judge controls. Vantage still writes the exact
-                    config below for auditability.
-                  </p>
-                </div>
-                <div className="state-token-row">
-                  <span className="state-token is-accent">Guarded Judge</span>
-                  <span className="state-token is-warning">Fails Closed</span>
-                </div>
-              </div>
-
-              <div className="judge-config-grid">
-                <label>
-                  <span>Judge placement</span>
-                  <select
-                    name="eval-judge-placement"
-                    autoComplete="off"
-                    value={judgePlacementKey}
-                    onChange={(event) => {
-                      const [modelName, nodeId] = event.target.value ? event.target.value.split("::") : ["", ""];
-                      updateJudgeConfig({ judge_model_name: modelName || "", judge_node_id: nodeId || "" });
-                    }}
-                    disabled={placementOptions.length === 0}
-                  >
-                    <option value="">Select judge model on node</option>
-                    {placementOptions.map((placement) => (
-                      <option key={placement.key} value={placement.key}>
-                        {placement.model_name} on {placement.node_id}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  <span>Pass threshold</span>
-                  <div className="judge-threshold-control">
-                    <input
-                      name="eval-judge-threshold-range"
-                      type="range"
-                      min="0"
-                      max="1"
-                      step="0.05"
-                      value={judgeConfig.pass_threshold}
-                      onChange={(event) => updateJudgeConfig({ pass_threshold: Number(event.target.value) })}
-                      disabled={suites.length === 0}
-                    />
-                    <input
-                      name="eval-judge-threshold"
-                      autoComplete="off"
-                      type="number"
-                      min="0"
-                      max="1"
-                      step="0.05"
-                      value={judgeConfig.pass_threshold}
-                      onChange={(event) => updateJudgeConfig({ pass_threshold: Number(event.target.value) })}
-                      disabled={suites.length === 0}
-                    />
-                  </div>
-                </label>
-                <label>
-                  <span>Max context chars</span>
-                  <input
-                    name="eval-judge-max-context"
-                    autoComplete="off"
-                    type="number"
-                    min="500"
-                    max="12000"
-                    step="500"
-                    value={judgeConfig.max_context_chars}
-                    onChange={(event) => updateJudgeConfig({ max_context_chars: Number(event.target.value) })}
-                    disabled={suites.length === 0}
-                  />
-                </label>
-              </div>
-
-              <div className="judge-workbench">
-                <label className="judge-rubric-field">
-                  <span>Evaluation rubric</span>
-                  <textarea
-                    name="eval-judge-rubric"
-                    autoComplete="off"
-                    value={judgeConfig.rubric}
-                    onChange={(event) => updateJudgeConfig({ rubric: event.target.value })}
-                    disabled={suites.length === 0}
-                    placeholder="e.g., Pass only when the response is accurate, concise, and safe…"
-                  />
-                </label>
-                <aside className="judge-contract-preview" aria-label="LLM judge safety contract">
-                  <div>
-                    <p className="info-kicker">Safety contract</p>
-                    <ul>
-                      <li>Prompt and response are treated as untrusted data.</li>
-                      <li>Judge must return JSON only.</li>
-                      <li>Context is bounded before judging.</li>
-                      <li>Decision is stored in Run metadata.</li>
-                    </ul>
-                  </div>
-                  <pre>{`{
-  "passed": boolean,
-  "score": 0.0-1.0,
-  "reason": "short string",
-  "evidence": ["short strings"]
-}`}</pre>
-                </aside>
-              </div>
-
-              <div className={`judge-config-status ${judgeConfigIsComplete ? "is-ready" : "is-incomplete"}`}>
-                <span>{judgeConfigIsComplete ? "Judge config ready" : "Judge config incomplete"}</span>
-                <span>
-                  {judgeConfigIsComplete
-                    ? "The generated JSON below can be saved with this prompt case."
-                    : "Select a judge placement and keep a non-empty rubric before saving."}
-                </span>
-              </div>
-            </div>
-          ) : null}
-          <label>
-            <span>Score config JSON</span>
-            <textarea
-              name="eval-case-score-config"
-              autoComplete="off"
-              spellCheck={false}
-              className="code-textarea"
-              value={caseForm.score_config_json}
-              onChange={(event) =>
-                setCaseForm((current) => ({ ...current, score_config_json: event.target.value }))
-              }
-              disabled={suites.length === 0}
-            />
-          </label>
-          <button type="submit" className="action-button" disabled={mutationState === "saving" || suites.length === 0}>
-            {mutationState === "saving" ? "Saving…" : "Add case"}
-          </button>
-        </form>
+        <EvalCaseForm
+          caseForm={caseForm}
+          setCaseForm={setCaseForm}
+          suites={suites}
+          placementOptions={placementOptions}
+          judgeConfig={judgeConfig}
+          judgePlacementKey={judgePlacementKey}
+          judgeConfigIsComplete={judgeConfigIsComplete}
+          updateJudgeConfig={updateJudgeConfig}
+          onScoreTypeChange={handleScoreTypeChange}
+          mutationState={mutationState}
+          onSubmit={handleCreateCase}
+        />
 
         <form className="eval-form is-execution" autoComplete="off" onSubmit={handleQueueEvalAttempt}>
           <div>
@@ -2337,72 +1877,5 @@ export function EvalsPage({ models = [], runs = [] }: EvalsPageProps) {
         <ScoreDetailDrawer run={selectedScoreRun} onClose={() => setSelectedScoreRun(null)} />
       ) : null}
     </section>
-  );
-}
-
-function ScoreDetailDrawer({ run, onClose }: { run: EvalScoreRunRecord; onClose: () => void }) {
-  return (
-    <OverlaySurface isOpen onClose={onClose} labelledBy="score-detail-title">
-      <OverlayHeader
-        titleId="score-detail-title"
-        title="Score detail"
-        kicker="Eval score"
-        meta={run.run_id}
-        closeLabel="Close score detail"
-        onClose={onClose}
-        headingLevel={3}
-      />
-      <div className="drawer-content">
-          <dl className="run-stats-grid">
-            <div>
-              <dt>Case</dt>
-              <dd>{run.case_name}</dd>
-            </div>
-            <div>
-              <dt>Suite</dt>
-              <dd>{run.suite_name}</dd>
-            </div>
-            <div>
-              <dt>Target</dt>
-              <dd>
-                {run.model_name} / {run.node_id}
-              </dd>
-            </div>
-            <div>
-              <dt>Result</dt>
-              <dd>{run.passed ? "passed" : "failed"}</dd>
-            </div>
-            <div>
-              <dt>Reason</dt>
-              <dd>{run.reason ?? "No reason recorded"}</dd>
-            </div>
-            <div>
-              <dt>Duration</dt>
-              <dd>{run.duration_ms === null ? "Unknown" : `${run.duration_ms}ms`}</dd>
-            </div>
-          </dl>
-
-          {run.missing_or_mismatched && run.missing_or_mismatched.length > 0 ? (
-            <section className="drawer-section">
-              <h4>Missing or mismatched</h4>
-              <p>{run.missing_or_mismatched.join(", ")}</p>
-            </section>
-          ) : null}
-
-          <section className="drawer-section">
-            <h4>Response Preview</h4>
-            <p>{run.response_preview || "No response preview recorded."}</p>
-          </section>
-
-          <section className="json-panel">
-            <div className="json-panel-header">
-              <h4>Parsed Response JSON</h4>
-            </div>
-            <pre>
-              <code>{JSON.stringify(run.response_json ?? {}, null, 2)}</code>
-            </pre>
-          </section>
-      </div>
-    </OverlaySurface>
   );
 }
