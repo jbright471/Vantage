@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+import ipaddress
 import json
 import re
 
@@ -12,8 +13,31 @@ from backend.app.services.demo import collect_demo_snapshot, seed_demo_data
 from backend.app.services.polling import classify_health, normalize_snapshot
 from backend.app.services.state import build_full_state
 
-# Anything that would reveal, or be mistaken for, somebody's actual network.
-PRIVATE_ADDRESS = re.compile(r"\b(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)")
+# Networks that would reveal, or be mistaken for, somebody's actual LAN.
+# Loopback and the RFC 5737 documentation ranges are deliberately absent: the
+# demo control plane really is on 127.0.0.1 and the demo worker really is on
+# 192.0.2.20, and publishing either is harmless.
+REAL_NETWORKS = tuple(ipaddress.ip_network(cidr) for cidr in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
+DOTTED_QUAD = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
+
+
+def private_addresses(text: str) -> list[str]:
+    """Addresses in `text` that belong to a real private network.
+
+    Every candidate is parsed as an address rather than matched as a substring.
+    The first version of this guard searched for the literal "10.", which a
+    serialized timestamp carries whenever its seconds field happens to be 10
+    ("12:00:10.440338"), so the suite failed for one second in every sixty.
+    """
+    found = []
+    for candidate in DOTTED_QUAD.findall(text):
+        try:
+            address = ipaddress.ip_address(candidate)
+        except ValueError:
+            continue
+        if any(address in network for network in REAL_NETWORKS):
+            found.append(candidate)
+    return found
 
 
 def build_session_factory():
@@ -47,7 +71,7 @@ def test_seed_demo_data_populates_safe_shareable_state() -> None:
     assert any(rule["rule_id"] == "demo-interactive-local-first" for rule in state["routing"])
 
     serialized = json.dumps(state)
-    assert not PRIVATE_ADDRESS.search(serialized), "demo state must not carry a private-range address"
+    assert private_addresses(serialized) == [], "demo state must not carry a private-range address"
     assert "C:\\Users" not in serialized
 
 
@@ -103,7 +127,7 @@ def test_demo_snapshot_keeps_a_node_healthy_and_live() -> None:
     assert snapshot["ollama_json"]["errors"] == []
     assert classify_health(normalize_snapshot(snapshot)) == "healthy"
     assert before - timedelta(seconds=5) <= snapshot["captured_at"] <= datetime.now(UTC)
-    assert not PRIVATE_ADDRESS.search(json.dumps(snapshot, default=str))
+    assert private_addresses(json.dumps(snapshot, default=str)) == []
 
 
 def test_demo_snapshot_values_move_but_stay_plausible() -> None:
@@ -156,3 +180,22 @@ def test_seed_demo_data_is_idempotent() -> None:
     assert len(demo_nodes) == 2
     assert len(demo_runs) == 3
     assert len(demo_rules) == 2
+
+
+def test_the_address_guard_reads_addresses_and_not_substrings() -> None:
+    """Both halves of the guard, because the first version only looked right.
+
+    It searched for the string "10.", so it failed on a timestamp whose seconds
+    were 10 while still claiming to be checking for addresses. The timestamp
+    case is pinned here along with one real address from each private range,
+    and the two ranges the demo uses on purpose.
+    """
+    assert private_addresses('{"captured_at": "2026-06-01 12:00:10.440338+00:00"}') == []
+    assert private_addresses('{"pass_rate": 0.9, "temperature_c": 10.5}') == []
+
+    assert private_addresses('{"base_url": "http://10.0.0.20:11434"}') == ["10.0.0.20"]
+    assert private_addresses('{"base_url": "http://192.168.1.50:80"}') == ["192.168.1.50"]
+    assert private_addresses('{"base_url": "http://172.17.0.1:8000"}') == ["172.17.0.1"]
+
+    assert private_addresses('{"base_url": "http://127.0.0.1:8000"}') == []
+    assert private_addresses('{"base_url": "http://192.0.2.20:9110"}') == []
