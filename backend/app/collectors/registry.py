@@ -8,8 +8,7 @@ class Collector(Protocol):
     name: str
     runtime: str
 
-    def describe(self) -> dict:
-        ...
+    def describe(self) -> dict: ...
 
 
 @dataclass(frozen=True)

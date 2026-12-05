@@ -5,8 +5,8 @@ import logging
 
 from backend.app.config import BootstrapConfig
 from backend.app.db import SessionLocal
-from backend.app.services.eval_schedules import queue_due_eval_schedules
 from backend.app.models import EvalSchedule, Node, Run, WarningRecord
+from backend.app.services.eval_schedules import queue_due_eval_schedules
 from backend.app.services.evals import execute_eval_run
 from backend.app.services.events import EventBroker
 from backend.app.services.state import build_full_state
@@ -166,7 +166,7 @@ async def eval_scheduler_worker(
 
         try:
             await asyncio.wait_for(stop_event.wait(), timeout=config.eval_schedule_interval_seconds)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             continue
 
     logger.info("eval_scheduler_worker_stopped")

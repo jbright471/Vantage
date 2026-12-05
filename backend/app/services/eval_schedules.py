@@ -33,7 +33,9 @@ def list_eval_schedules(session: Session) -> list[dict[str, Any]]:
     schedules = session.scalars(select(EvalSchedule).order_by(EvalSchedule.created_at.desc())).all()
     suite_names = {
         suite.suite_id: suite.name
-        for suite in session.scalars(select(EvalSuite).where(EvalSuite.suite_id.in_([s.suite_id for s in schedules]))).all()
+        for suite in session.scalars(
+            select(EvalSuite).where(EvalSuite.suite_id.in_([s.suite_id for s in schedules]))
+        ).all()
     }
     return [serialize_eval_schedule(schedule, suite_names.get(schedule.suite_id)) for schedule in schedules]
 

@@ -35,7 +35,7 @@ def test_build_score_history_aggregates_eval_runs_by_placement() -> None:
                         "suite_name": "Reasoning",
                         "case_id": "case-1",
                         "case_name": "JSON answer",
-                        "response_preview": "{\"answer\": 42}",
+                        "response_preview": '{"answer": 42}',
                         "score": {"passed": True, "score": 1.0, "reason": "expected_subset_matched"},
                     },
                 ),
@@ -57,7 +57,7 @@ def test_build_score_history_aggregates_eval_runs_by_placement() -> None:
                         "suite_name": "Reasoning",
                         "case_id": "case-2",
                         "case_name": "JSON answer two",
-                        "response_preview": "{\"answer\": 24}",
+                        "response_preview": '{"answer": 24}',
                         "score": {
                             "passed": False,
                             "score": 0.0,
@@ -103,7 +103,7 @@ def test_build_score_history_aggregates_eval_runs_by_placement() -> None:
     assert history["cases"][0]["case_name"] == "JSON answer"
     assert history["cases"][1]["case_name"] == "JSON answer two"
     assert history["cases"][1]["pass_rate"] == 0.0
-    assert history["recent_runs"][0]["response_preview"] == "{\"answer\": 42}"
+    assert history["recent_runs"][0]["response_preview"] == '{"answer": 42}'
     assert history["recent_runs"][1]["missing_or_mismatched"] == ["answer"]
 
 
@@ -170,9 +170,7 @@ def test_execute_eval_run_skips_disabled_local_ollama_endpoints(monkeypatch) -> 
             session,
             run,
             node=node,
-            config=BootstrapConfig(
-                local_ollama_base_urls=["http://127.0.0.1:11434", "http://127.0.0.1:11435"]
-            ),
+            config=BootstrapConfig(local_ollama_base_urls=["http://127.0.0.1:11434", "http://127.0.0.1:11435"]),
         )
         assert updated.status == "success"
 

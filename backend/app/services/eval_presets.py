@@ -7,7 +7,6 @@ from sqlalchemy.orm import Session
 
 from backend.app.services.app_settings import get_app_setting, set_app_setting
 
-
 EVAL_INTELLIGENCE_PRESETS_KEY = "eval_intelligence_presets"
 
 
@@ -28,7 +27,11 @@ def upsert_eval_intelligence_preset(session: Session, payload: dict) -> dict:
         "updated_at": now,
         "storage": "managed",
     }
-    presets = [item for item in list_eval_intelligence_presets(session) if item.get("id") != preset_id and item.get("name") != preset["name"]]
+    presets = [
+        item
+        for item in list_eval_intelligence_presets(session)
+        if item.get("id") != preset_id and item.get("name") != preset["name"]
+    ]
     presets.append(preset)
     presets.sort(key=lambda item: str(item.get("name", "")))
     set_app_setting(session, EVAL_INTELLIGENCE_PRESETS_KEY, {"presets": presets})

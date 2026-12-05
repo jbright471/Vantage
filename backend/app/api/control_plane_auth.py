@@ -23,7 +23,6 @@ from backend.app.security.control_plane import (
 )
 from backend.app.services.security_events import increment_security_event_counter
 
-
 router = APIRouter()
 
 

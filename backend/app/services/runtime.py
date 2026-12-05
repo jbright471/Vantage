@@ -352,7 +352,7 @@ async def poll_forever(
 
         try:
             await asyncio.wait_for(stop_event.wait(), timeout=config.poll_interval_seconds)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             continue
 
 

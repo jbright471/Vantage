@@ -8,7 +8,9 @@ from backend.app.models import Run
 from backend.app.services.audit import canonical_json, payload_sha256
 
 
-def _seed_run(run_id: str, *, status: str, node_id: str, started_at: datetime, detail_type: str = "agent_action") -> None:
+def _seed_run(
+    run_id: str, *, status: str, node_id: str, started_at: datetime, detail_type: str = "agent_action"
+) -> None:
     with SessionLocal() as session:
         session.merge(
             Run(
@@ -72,7 +74,9 @@ def test_runs_export_json_preserves_metadata() -> None:
     payload = response.json()
     assert payload["format"] == "json"
     assert payload["count"] >= 1
-    assert any(run["run_id"] == "run-json-1" and run["metadata_json"]["example"] == "run-json-1" for run in payload["runs"])
+    assert any(
+        run["run_id"] == "run-json-1" and run["metadata_json"]["example"] == "run-json-1" for run in payload["runs"]
+    )
 
 
 def test_runs_export_csv_includes_operator_columns() -> None:

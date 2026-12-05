@@ -1,6 +1,6 @@
 import asyncio
-import json
 from collections.abc import AsyncIterator
+import json
 
 
 class EventBroker:

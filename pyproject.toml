@@ -27,11 +27,33 @@ postgres = [
 dev = [
   "pytest>=8.4.0",
   "pytest-asyncio>=1.1.0",
+  "ruff>=0.14.0",
 ]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+extend-exclude = ["dist", "frontend", "node_modules"]
+
+[tool.ruff.lint]
+select = ["ASYNC", "B", "C4", "E", "F", "I", "RET", "SIM", "UP", "W"]
+ignore = [
+  # FastAPI puts callables in parameter defaults on purpose (Depends, Query, Header).
+  "B008",
+  # `ruff format` owns line length. E501 only fires where the formatter chose not to
+  # split a line, which is a judgement call, not a defect.
+  "E501",
+  # A ternary is not clearer than if/else once the branches are long.
+  "SIM108",
+]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+known-first-party = ["agent", "backend"]
 
 [tool.setuptools.packages.find]
 include = ["backend*", "agent*"]

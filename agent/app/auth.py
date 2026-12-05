@@ -10,7 +10,6 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-
 AGENT_TOKEN_ENV = "VANTAGE_AGENT_SHARED_TOKEN"
 AGENT_AUTH_MODE_ENV = "VANTAGE_AGENT_AUTH_MODE"
 AGENT_KEY_ID_ENV = "VANTAGE_AGENT_KEY_ID"

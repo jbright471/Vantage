@@ -6,11 +6,10 @@ from backend.app.main import app
 
 
 def test_stream_emits_full_state_event_first() -> None:
-    with TestClient(app) as client:
-        with client.stream("GET", "/api/stream") as response:
-            lines = response.iter_lines()
-            first = next(lines)
-            second = next(lines)
+    with TestClient(app) as client, client.stream("GET", "/api/stream") as response:
+        lines = response.iter_lines()
+        first = next(lines)
+        second = next(lines)
 
     assert first == "event: full_state"
     payload = json.loads(second.removeprefix("data: "))

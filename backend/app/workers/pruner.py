@@ -41,7 +41,7 @@ async def snapshot_pruning_worker(
 
         try:
             await asyncio.wait_for(stop_event.wait(), timeout=config.snapshot_prune_interval_seconds)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             continue
 
     logger.info("snapshot_pruning_worker_stopped")

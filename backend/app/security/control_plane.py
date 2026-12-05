@@ -1,19 +1,18 @@
 from __future__ import annotations
 
+from collections import deque
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 import os
 import secrets
 import threading
 import time
-from collections import deque
-from dataclasses import dataclass
-from typing import Awaitable, Callable
 
 from fastapi import Request
 from fastapi.responses import JSONResponse, Response
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
 from backend.app.security.resource_limits import acquire_costly_request, is_costly_request
-
 
 CONTROL_PLANE_TOKEN_ENV = "VANTAGE_CONTROL_PLANE_TOKEN"
 SESSION_SIGNING_KEY_ENV = "VANTAGE_SESSION_SIGNING_KEY"
@@ -107,7 +106,7 @@ def authenticate_control_plane_request(request: Request) -> AuthenticationResult
         return None
     try:
         payload = serializer.loads(session_cookie, max_age=session_max_age_seconds())
-    except (BadSignature, SignatureExpired):
+    except BadSignature, SignatureExpired:
         return None
     if not isinstance(payload, dict) or payload.get("subject") != "operator":
         return None
@@ -165,9 +164,7 @@ async def control_plane_security_middleware(
 ) -> Response:
     path = request.url.path
     response: Response
-    if not path.startswith("/api/") or path in PUBLIC_API_PATHS:
-        response = await call_next(request)
-    elif _valid_external_integration_auth(request):
+    if not path.startswith("/api/") or path in PUBLIC_API_PATHS or _valid_external_integration_auth(request):
         response = await call_next(request)
     elif not control_plane_auth_configured():
         response = JSONResponse(status_code=503, content={"detail": "Control-plane authentication is not configured"})
@@ -184,7 +181,11 @@ async def control_plane_security_middleware(
                 limit_result = acquire_costly_request(source)
                 lease = limit_result.lease
                 if lease is None:
-                    detail = "LLM request rate limit exceeded" if limit_result.reason == "rate" else "LLM concurrency limit reached"
+                    detail = (
+                        "LLM request rate limit exceeded"
+                        if limit_result.reason == "rate"
+                        else "LLM concurrency limit reached"
+                    )
                     response = JSONResponse(
                         status_code=429,
                         content={"detail": detail},

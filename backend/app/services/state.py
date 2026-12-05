@@ -1,11 +1,10 @@
-from datetime import UTC, datetime
-
 from collections import defaultdict
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.app.config import BootstrapConfig, DEFAULT_BOOTSTRAP_CONFIG_PATH, load_bootstrap_config
+from backend.app.config import DEFAULT_BOOTSTRAP_CONFIG_PATH, BootstrapConfig, load_bootstrap_config
 from backend.app.models import ModelPlacement, Node, NodeSnapshot, RoutingRule, RoutingRuleNode, Run, WarningRecord
 from backend.app.services.runs import serialize_run
 
@@ -55,18 +54,10 @@ def get_nodes_state(session: Session, config: BootstrapConfig | None = None) -> 
                 "cpu_usage_percent": latest_snapshot.cpu_json.get("usage_percent")
                 if latest_snapshot is not None
                 else None,
-                "memory_used_mb": latest_snapshot.memory_json.get("used_mb")
-                if latest_snapshot is not None
-                else None,
-                "ollama_status": latest_snapshot.ollama_json.get("status")
-                if latest_snapshot is not None
-                else None,
-                "ollama_errors": latest_snapshot.ollama_json.get("errors", [])
-                if latest_snapshot is not None
-                else [],
-                "model_count": len(latest_snapshot.ollama_json.get("models", []))
-                if latest_snapshot is not None
-                else 0,
+                "memory_used_mb": latest_snapshot.memory_json.get("used_mb") if latest_snapshot is not None else None,
+                "ollama_status": latest_snapshot.ollama_json.get("status") if latest_snapshot is not None else None,
+                "ollama_errors": latest_snapshot.ollama_json.get("errors", []) if latest_snapshot is not None else [],
+                "model_count": len(latest_snapshot.ollama_json.get("models", [])) if latest_snapshot is not None else 0,
             }
         )
     return state
@@ -78,7 +69,9 @@ def get_runs_state(session: Session) -> list[dict]:
 
 
 def get_models_state(session: Session) -> list[dict]:
-    placements = session.scalars(select(ModelPlacement).order_by(ModelPlacement.model_name, ModelPlacement.node_id)).all()
+    placements = session.scalars(
+        select(ModelPlacement).order_by(ModelPlacement.model_name, ModelPlacement.node_id)
+    ).all()
     grouped: dict[str, list[str]] = defaultdict(list)
     placement_details: dict[str, list[dict]] = defaultdict(list)
     for placement in placements:
@@ -102,7 +95,9 @@ def get_models_state(session: Session) -> list[dict]:
 
 def get_routing_state(session: Session) -> list[dict]:
     rules = session.scalars(select(RoutingRule).order_by(RoutingRule.priority_class, RoutingRule.rule_id)).all()
-    rule_nodes = session.scalars(select(RoutingRuleNode).order_by(RoutingRuleNode.rule_id, RoutingRuleNode.sort_order)).all()
+    rule_nodes = session.scalars(
+        select(RoutingRuleNode).order_by(RoutingRuleNode.rule_id, RoutingRuleNode.sort_order)
+    ).all()
     nodes_by_rule: dict[str, list[str]] = defaultdict(list)
     for rule_node in rule_nodes:
         nodes_by_rule[rule_node.rule_id].append(rule_node.node_id)
