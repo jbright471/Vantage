@@ -21,10 +21,7 @@ def build_operator_markdown_report(session: Session, *, title: str = "Vantage Op
         select(Run).where(Run.status == "failed").order_by(Run.started_at.desc()).limit(20)
     ).all()
     recent_eval_runs = session.scalars(
-        select(Run)
-        .where(Run.detail_type == "eval_attempt")
-        .order_by(Run.started_at.desc())
-        .limit(20)
+        select(Run).where(Run.detail_type == "eval_attempt").order_by(Run.started_at.desc()).limit(20)
     ).all()
 
     lines = [
@@ -47,7 +44,9 @@ def build_operator_markdown_report(session: Session, *, title: str = "Vantage Op
     lines.extend(["", "## Active Warnings", ""])
     if warnings:
         for warning in warnings:
-            lines.append(f"- `{warning.severity}` `{warning.warning_type}` on `{warning.node_id or 'control-plane'}`: {warning.summary}")
+            lines.append(
+                f"- `{warning.severity}` `{warning.warning_type}` on `{warning.node_id or 'control-plane'}`: {warning.summary}"
+            )
     else:
         lines.append("- No active or acknowledged warnings.")
 

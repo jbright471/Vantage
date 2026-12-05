@@ -1,11 +1,10 @@
 from __future__ import annotations
 
+from collections import deque
+from dataclasses import dataclass
 import os
 import threading
 import time
-from collections import deque
-from dataclasses import dataclass
-
 
 LLM_RATE_ENV = "VANTAGE_LLM_REQUESTS_PER_MINUTE"
 LLM_CONCURRENCY_ENV = "VANTAGE_LLM_MAX_CONCURRENCY"

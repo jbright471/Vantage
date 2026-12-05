@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-import ipaddress
-import os
-import socket
-import smtplib
 from datetime import UTC, datetime
 from email.message import EmailMessage
+import ipaddress
+import os
+import smtplib
+import socket
 from typing import Any
 from urllib.parse import urlparse
 
@@ -17,7 +17,6 @@ from backend.app.models import Run, WarningRecord
 from backend.app.services.app_settings import get_app_setting, set_app_setting
 from backend.app.services.runs import serialize_run
 from backend.app.services.security_events import list_security_event_counters
-
 
 GENERIC_WEBHOOK_URL_ENV = "VANTAGE_WEBHOOK_URL"
 SLACK_WEBHOOK_URL_ENV = "VANTAGE_SLACK_WEBHOOK_URL"
@@ -199,7 +198,9 @@ def validate_webhook_target(url: str) -> None:
     except ValueError as exc:
         raise ValueError("Webhook target port is invalid") from exc
 
-    allowed_hosts = {host.strip().lower() for host in os.getenv(WEBHOOK_ALLOWED_HOSTS_ENV, "").split(",") if host.strip()}
+    allowed_hosts = {
+        host.strip().lower() for host in os.getenv(WEBHOOK_ALLOWED_HOSTS_ENV, "").split(",") if host.strip()
+    }
     if not allowed_hosts:
         raise ValueError("VANTAGE_WEBHOOK_ALLOWED_HOSTS must explicitly allow the webhook target")
     if not any(_target_matches_allowed_host(url, allowed_host) for allowed_host in allowed_hosts):

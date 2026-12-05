@@ -6,7 +6,6 @@ from sqlalchemy.orm import Session
 
 from backend.app.services.app_settings import get_app_setting, set_app_setting
 
-
 SECURITY_EVENT_COUNTERS_KEY = "security_event_counters"
 
 

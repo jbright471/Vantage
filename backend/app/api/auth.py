@@ -3,7 +3,6 @@ import secrets
 
 from fastapi import Header, HTTPException
 
-
 EXTERNAL_API_TOKEN_ENV = "VANTAGE_EXTERNAL_API_TOKEN"
 MINIMUM_TOKEN_LENGTH = 32
 

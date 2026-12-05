@@ -2,7 +2,7 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import create_engine, select
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from backend.app.collectors.remote import AgentAuthenticationError
@@ -283,7 +283,7 @@ def test_run_poll_cycle_persists_remote_runs(monkeypatch) -> None:
                     "ended_at": captured_at,
                     "duration_ms": 321,
                     "summary": "Capability check passed for qwen3.8:latest on remote-worker",
-                    "metadata_json": {"response_preview": "{\"mode\":\"ok\"}"},
+                    "metadata_json": {"response_preview": '{"mode":"ok"}'},
                 }
             ],
         }

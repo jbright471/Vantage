@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 from backend.app.config import DEFAULT_BOOTSTRAP_CONFIG_PATH, load_bootstrap_config
 from backend.app.db import SessionLocal
+from backend.app.errors import CapabilityHandshakeError, describe_exception
 from backend.app.models import Node, Run
 from backend.app.services.agent_transport import build_remote_agent_client
 from backend.app.services.endpoint_overrides import filter_enabled_local_ollama_endpoints
@@ -43,7 +44,9 @@ def _validate_capability_response(response_text: str) -> dict:
         raise ValueError("Capability response was not a JSON object")
     mismatched = [key for key, value in CAPABILITY_CHECK_EXPECTED.items() if parsed.get(key) != value]
     if mismatched:
-        raise ValueError(f"Capability response failed the deterministic handshake: {', '.join(mismatched)}")
+        raise CapabilityHandshakeError(
+            f"Capability response failed the deterministic handshake: {', '.join(mismatched)}"
+        )
     return parsed
 
 
@@ -99,7 +102,12 @@ def _run_local_capability_check(model_name: str, node_id: str) -> dict:
                 },
             }
         except Exception as exc:
-            errors.append({"base_url": base_url, "error": str(exc)})
+            errors.append(
+                {
+                    "base_url": base_url,
+                    "error": describe_exception(exc, context=f"local capability check against {base_url}"),
+                }
+            )
 
     ended_at = datetime.now(UTC)
     return {
@@ -155,7 +163,14 @@ def run_capability_check(request: CapabilityCheckRequest) -> dict:
                 "summary": f"Capability check failed for {request.model_name} on {request.node_id}",
                 "metadata_json": {
                     "prompt": CAPABILITY_CHECK_PROMPT,
-                    "errors": [{"base_url": node.base_url, "error": str(exc)}],
+                    "errors": [
+                        {
+                            "base_url": node.base_url,
+                            "error": describe_exception(
+                                exc, context=f"remote capability check on node {request.node_id}"
+                            ),
+                        }
+                    ],
                 },
             }
     else:

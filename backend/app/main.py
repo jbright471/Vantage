@@ -18,7 +18,9 @@ from backend.app.api.stream import router as stream_router
 from backend.app.api.warnings import router as warnings_router
 from backend.app.config import DEFAULT_BOOTSTRAP_CONFIG_PATH, load_bootstrap_config
 from backend.app.db import SessionLocal, engine, ensure_runtime_schema
+from backend.app.logging import configure_logging
 from backend.app.models import Base
+from backend.app.security.control_plane import control_plane_security_middleware
 from backend.app.services.bootstrap import seed_nodes_from_config, seed_routing_from_config
 from backend.app.services.demo import demo_mode_enabled, seed_demo_data
 from backend.app.services.events import EventBroker
@@ -30,8 +32,6 @@ from backend.app.workers.report_scheduler import (
     report_scheduler_worker,
     stop_report_scheduler_task,
 )
-from backend.app.logging import configure_logging
-from backend.app.security.control_plane import control_plane_security_middleware
 
 
 @asynccontextmanager

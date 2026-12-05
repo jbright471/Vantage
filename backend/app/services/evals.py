@@ -1,9 +1,9 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 import json
 import os
 import re
-from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -15,7 +15,6 @@ from backend.app.config import BootstrapConfig
 from backend.app.models import EvalCase, EvalSuite, ModelPlacement, Node, Run
 from backend.app.services.agent_transport import build_remote_agent_client
 from backend.app.services.endpoint_overrides import filter_enabled_local_ollama_endpoints
-
 
 EVAL_ASSISTED_SUMMARY_PROMPT = (
     "You are assisting a homelab operator reviewing Vantage eval telemetry. "
@@ -428,7 +427,9 @@ def _build_flaky_cases(cases: list[dict[str, Any]], *, min_rate: float) -> list[
         if eval_case["passed_count"] == 0 or eval_case["failed_count"] == 0:
             continue
         run_count = eval_case["run_count"]
-        flakiness_rate = round(min(eval_case["passed_count"], eval_case["failed_count"]) / run_count, 4) if run_count else 0.0
+        flakiness_rate = (
+            round(min(eval_case["passed_count"], eval_case["failed_count"]) / run_count, 4) if run_count else 0.0
+        )
         if flakiness_rate < min_rate:
             continue
         flaky.append(
@@ -481,24 +482,41 @@ def score_eval_response(
     if score_type == "exact_match":
         expected_text = str(score_config.get("expected_text", ""))
         passed = response_text.strip() == expected_text.strip()
-        return {"passed": passed, "score": 1.0 if passed else 0.0, "reason": "exact_match" if passed else "exact_mismatch"}
+        return {
+            "passed": passed,
+            "score": 1.0 if passed else 0.0,
+            "reason": "exact_match" if passed else "exact_mismatch",
+        }
     if score_type == "contains":
         expected_text = str(score_config.get("expected_text", ""))
         passed = expected_text in response_text
-        return {"passed": passed, "score": 1.0 if passed else 0.0, "reason": "contains_match" if passed else "contains_mismatch"}
+        return {
+            "passed": passed,
+            "score": 1.0 if passed else 0.0,
+            "reason": "contains_match" if passed else "contains_mismatch",
+        }
     if score_type == "regex":
         pattern = str(score_config.get("pattern", ""))
         try:
             passed = bool(re.search(pattern, response_text))
         except re.error as exc:
             return {"passed": False, "score": 0.0, "reason": "invalid_regex", "error": str(exc)}
-        return {"passed": passed, "score": 1.0 if passed else 0.0, "reason": "regex_match" if passed else "regex_mismatch"}
+        return {
+            "passed": passed,
+            "score": 1.0 if passed else 0.0,
+            "reason": "regex_match" if passed else "regex_mismatch",
+        }
     if score_type == "numeric_threshold":
         return _score_numeric_threshold(response_text, score_config)
     if score_type == "json_schema":
         return _score_simple_json_schema(response_text, score_config)
     if score_type == "llm_judge":
-        return {"passed": False, "score": 0.0, "reason": "llm_judge_requires_execution_context", "score_type": score_type}
+        return {
+            "passed": False,
+            "score": 0.0,
+            "reason": "llm_judge_requires_execution_context",
+            "score_type": score_type,
+        }
     return {"passed": False, "score": 0.0, "reason": "unknown_score_type", "score_type": score_type}
 
 
@@ -553,7 +571,9 @@ def score_llm_judge_response(
         }
 
     pass_threshold = _bounded_float(score_config_json.get("pass_threshold", 0.7), default=0.7, minimum=0.0, maximum=1.0)
-    max_context_chars = int(_bounded_float(score_config_json.get("max_context_chars", 4000), default=4000, minimum=500, maximum=12000))
+    max_context_chars = int(
+        _bounded_float(score_config_json.get("max_context_chars", 4000), default=4000, minimum=500, maximum=12000)
+    )
     judge_node = session.get(Node, judge_node_id)
     if judge_node is None:
         return {"passed": False, "score": 0.0, "reason": "judge_node_not_found", "judge_node_id": judge_node_id}
@@ -596,9 +616,7 @@ def score_llm_judge_response(
                 },
                 timeout=90.0,
             )
-            judge_response_text = _bounded_response_text(
-                body.get("metadata_json", {}).get("response_text", "")
-            )
+            judge_response_text = _bounded_response_text(body.get("metadata_json", {}).get("response_text", ""))
         else:
             judge_response_text = _run_local_eval(
                 session,
@@ -701,7 +719,7 @@ def _score_numeric_threshold(response_text: str, score_config: dict[str, Any]) -
 def _bounded_float(value: Any, *, default: float, minimum: float, maximum: float) -> float:
     try:
         number = float(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return default
     return max(minimum, min(maximum, number))
 

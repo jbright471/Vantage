@@ -12,7 +12,6 @@ from backend.app.config import BootstrapConfig
 from backend.app.db import SessionLocal
 from backend.app.services.reports import build_operator_markdown_report
 
-
 logger = logging.getLogger("vantage.report_scheduler")
 REPORT_SCHEDULE_ENABLED_ENV = "VANTAGE_REPORT_SCHEDULE_ENABLED"
 REPORT_OUTPUT_DIR_ENV = "VANTAGE_REPORT_OUTPUT_DIR"
@@ -49,7 +48,7 @@ async def report_scheduler_worker(
 
         try:
             await asyncio.wait_for(stop_event.wait(), timeout=config.report_schedule_interval_seconds)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             continue
 
     logger.info("report_scheduler_worker_stopped")

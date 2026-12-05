@@ -1,5 +1,5 @@
-from collections.abc import Sequence
 from collections import deque
+from collections.abc import Sequence
 from datetime import UTC, datetime
 import hashlib
 import json
@@ -9,7 +9,6 @@ from typing import Any
 from uuid import uuid4
 
 import httpx
-
 
 DEFAULT_AGENT_OLLAMA_BASE_URLS = ("http://127.0.0.1:11434",)
 AGENT_OLLAMA_BASE_URLS_ENV = "VANTAGE_AGENT_OLLAMA_BASE_URLS"
@@ -247,7 +246,7 @@ def run_capability_check(model_name: str, *, prompt: str | None = None) -> dict:
             response_text = _bounded_response_text(body.get("response", ""))
             response_json = _validate_capability_response(response_text)
             ended_at = datetime.now(UTC)
-            result = _record_run(
+            return _record_run(
                 {
                     "run_id": str(uuid4()),
                     "source_type": "inference",
@@ -269,12 +268,11 @@ def run_capability_check(model_name: str, *, prompt: str | None = None) -> dict:
                     },
                 }
             )
-            return result
         except Exception as exc:
             errors.append({"base_url": base_url, "error": str(exc)})
 
     ended_at = datetime.now(UTC)
-    failure = _record_run(
+    return _record_run(
         {
             "run_id": str(uuid4()),
             "source_type": "inference",
@@ -294,7 +292,6 @@ def run_capability_check(model_name: str, *, prompt: str | None = None) -> dict:
             },
         }
     )
-    return failure
 
 
 def run_eval_attempt(model_name: str, *, prompt: str, expected_json: dict | None = None) -> dict:

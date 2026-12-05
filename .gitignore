@@ -5,6 +5,8 @@
 !.env.production.example
 __pycache__/
 .pytest_cache/
+.ruff_cache/
+.coverage
 *.pyc
 *.egg-info/
 *.sqlite3

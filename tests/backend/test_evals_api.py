@@ -59,9 +59,7 @@ def test_install_starter_eval_suite_is_idempotent() -> None:
     with SessionLocal() as session:
         matching_suites = session.scalars(select(EvalSuite)).all()
         matching_suites = [
-            suite
-            for suite in matching_suites
-            if suite.metadata_json.get("template_id") == "vantage-starter-smoke-v1"
+            suite for suite in matching_suites if suite.metadata_json.get("template_id") == "vantage-starter-smoke-v1"
         ]
 
     assert len(matching_suites) == 1
@@ -305,10 +303,7 @@ def test_export_and_import_eval_suite() -> None:
 def test_import_eval_suite_rejects_more_than_one_hundred_cases() -> None:
     payload = {
         "name": "Oversized import",
-        "cases": [
-            {"name": f"Case {index}", "prompt": "Return JSON."}
-            for index in range(101)
-        ],
+        "cases": [{"name": f"Case {index}", "prompt": "Return JSON."} for index in range(101)],
     }
 
     with TestClient(app) as client:
@@ -739,9 +734,7 @@ def test_create_eval_assisted_summary_uses_selected_model(monkeypatch) -> None:
             return None
 
         def json(self) -> dict:
-            return {
-                "response": "## Situation\nOne eval failure cluster needs review.\n\n## Limits\nAdvisory only."
-            }
+            return {"response": "## Situation\nOne eval failure cluster needs review.\n\n## Limits\nAdvisory only."}
 
     model_name = "assisted-summary-test-model:latest"
     monkeypatch.setattr("backend.app.services.evals.httpx.post", lambda *args, **kwargs: FakeResponse())
@@ -790,7 +783,9 @@ def test_llm_judge_eval_passes_with_strict_json(monkeypatch) -> None:
     monkeypatch.setattr("backend.app.services.evals.httpx.post", lambda *args, **kwargs: FakeResponse())
 
     with TestClient(app) as client:
-        suite_response = client.post("/api/evals/suites", json={"name": "LLM Judge Suite", "description": "Guarded judge"})
+        suite_response = client.post(
+            "/api/evals/suites", json={"name": "LLM Judge Suite", "description": "Guarded judge"}
+        )
         suite = suite_response.json()
         client.post(
             f"/api/evals/suites/{suite['suite_id']}/cases",
