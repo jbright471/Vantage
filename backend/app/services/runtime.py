@@ -11,6 +11,7 @@ from backend.app.collectors.local import collect_local_snapshot
 from backend.app.collectors.remote import AgentAuthenticationError, RemoteAgentClient
 from backend.app.config import BootstrapConfig
 from backend.app.db import SessionLocal
+from backend.app.errors import describe_exception
 from backend.app.models import ModelPlacement, Node, NodeSnapshot, Run, WarningRecord
 from backend.app.services.agent_transport import build_remote_agent_client
 from backend.app.services.demo import collect_demo_snapshot, demo_mode_enabled
@@ -59,7 +60,7 @@ def build_agent_auth_warning(node_id: str, error: Exception) -> dict:
         "status": "active",
         "summary": f"Remote agent authentication failed for {node_id}",
         "metadata_json": {
-            "error": str(error),
+            "error": describe_exception(error, context=f"remote agent authentication for {node_id}"),
             "category": "security",
             "recommended_action": "Verify the configured agent token, auth mode, key id, and token rotation state.",
         },
