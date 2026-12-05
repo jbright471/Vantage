@@ -29,3 +29,6 @@ config/vantage.bootstrap.local.toml
 phase-*.md
 docs/superpowers/
 .stitch/
+
+# pytest basetemp, if TMPDIR ever points at the checkout
+pytest-of-*/

@@ -15,8 +15,8 @@ There are no open confirmed P0 or P1 findings in the reviewed tree. The original
 - Repository: `jbright471/Vantage`; confirmed private with no active GitHub release when this audit began.
 - Mode: patch, threat-model, and pre-release verification of the local working tree.
 - Reviewed surfaces: Python/FastAPI control plane and agent, React/Vite frontend, Nginx, SQLAlchemy persistence, imports/exports, webhooks and SMTP configuration, Docker/Compose, release packaging, and GitHub Actions.
-- Runtime verification: development stack on loopback, an isolated production stack with synthetic data, and the explicitly authorized Bastet Pop!_OS worker on the private LAN.
-- Deliberately not contacted: SMTP servers, webhook receivers, and unrelated LAN hosts. Remote-agent authentication was verified against isolated contracts and the upgraded Bastet worker.
+- Runtime verification: development stack on loopback, an isolated production stack with synthetic data, and an explicitly authorized Pop!_OS worker on the private LAN.
+- Deliberately not contacted: SMTP servers, webhook receivers, and unrelated LAN hosts. Remote-agent authentication was verified against isolated contracts and the upgraded Pop!_OS worker.
 - Limitation: the deleted remote release asset was unavailable for rescanning. The retained Git history, current tracked tree, and locally retained release directories were scanned instead.
 - Limitation: CodeQL and GitHub dependency review are configured but can only be considered verified after GitHub-hosted execution.
 
@@ -104,7 +104,7 @@ No finding was waived or accepted as risk.
 | ZAP baseline | authenticated isolated production deployment | **0 failures**; two informational observations only |
 | Playwright | authenticated production UI | Login and application rendered; **0 console errors/warnings** |
 | Multi-node workflow | isolated HMAC agent plus running control plane | Signed `/health` setup check passed with matching `node_id`; in-process signed GET/POST agent contract and updated setup-wizard browser workflow passed. |
-| Bastet Linux upgrade | authorized private-LAN Pop!_OS worker | Legacy service backed up; dedicated service identity, HMAC health, two GPUs, two models, deterministic Gemma capability check, systemd source restriction, and restart recovery passed. |
+| Authorized Linux worker upgrade | authorized private-LAN Pop!_OS worker | Legacy service backed up; dedicated service identity, HMAC health, two GPUs, two models, deterministic Gemma capability check, systemd source restriction, and restart recovery passed. |
 | Container runtime | isolated production Compose | backend UID 10001; frontend UID 101; read-only/cap-drop/no-new-privileges passed |
 | Backup/restore | synthetic SQLite data | Integrity, digest, and sentinel checks passed |
 | Release smoke | tracked-file ZIP | 149 entries; **0 forbidden; 0 required missing** |
@@ -122,7 +122,7 @@ Final local image identities:
 - [ ] Require the test and security workflows before merge; enable Dependabot alerts, secret scanning, push protection, and private vulnerability reporting.
 - [ ] Inspect the generated Semgrep result and both CI SBOM artifacts, then record the successful workflow URL in the release checklist.
 - [ ] Build the release ZIP from a clean checkout and scan that exact ZIP before publication.
-- [ ] Complete the remaining external-host checks in `docs/architecture/V1_MULTI_NODE_ACCEPTANCE.md`: a clean external-user install, the starter eval suite, and firewall denial from an unrelated LAN address. Bastet upgrade and restart recovery are verified.
+- [ ] Complete the remaining external-host checks in `docs/architecture/V1_MULTI_NODE_ACCEPTANCE.md`: a clean external-user install, the starter eval suite, and firewall denial from an unrelated LAN address. The worker upgrade and restart recovery are verified.
 - [ ] If any real credential was present in the deleted release asset—which is no longer available to prove either way—rotate it before publication. No real credential was found in retained history or artifacts.
 
 Suggested operator commands after committing the changes:
@@ -131,7 +131,7 @@ Suggested operator commands after committing the changes:
 gh workflow run security.yml --ref <review-branch>
 gh run list --workflow security.yml --limit 1
 gh run watch <run-id> --exit-status
-pwsh -File .\scripts\build-release.ps1 -Version <version>
+python scripts/build_release.py --version <version>
 ```
 
 ### Before any non-loopback deployment
@@ -153,7 +153,7 @@ npm test -- --run
 npm run build
 npm audit --audit-level=high
 Pop-Location
-pwsh -File .\scripts\check-setup.ps1
+python scripts/check_setup.py
 docker compose config --quiet
 docker compose -f docker-compose.prod.yml config --quiet
 git diff --check

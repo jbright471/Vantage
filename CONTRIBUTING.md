@@ -14,11 +14,11 @@ npm install
 
 Run the Docker development stack:
 
-```powershell
+```bash
 cd ./vantage
-Copy-Item .env.example .env
-.\scripts\rotate-agent-token.ps1 -EnvFile .env -Apply
-.\scripts\rotate-control-plane-secrets.ps1 -EnvFile .env -Apply
+cp .env.example .env  # PowerShell: Copy-Item .env.example .env
+python scripts/rotate_agent_token.py --env-file .env --apply
+python scripts/rotate_control_plane_secrets.py --env-file .env --apply
 docker compose up --build -d
 ```
 
@@ -125,8 +125,8 @@ Production packaging files include:
 - [Dockerfile.backend.prod](./Dockerfile.backend.prod)
 - [frontend/Dockerfile.prod](./frontend/Dockerfile.prod)
 - [frontend/nginx.conf](./frontend/nginx.conf)
-- [scripts/check-setup.ps1](./scripts/check-setup.ps1)
-- [scripts/build-release.ps1](./scripts/build-release.ps1)
+- [scripts/check_setup.py](./scripts/check_setup.py)
+- [scripts/build_release.py](./scripts/build_release.py)
 - [deploy/agent/](./deploy/agent)
 - [.github/workflows/release.yml](./.github/workflows/release.yml)
 - [.github/workflows/security.yml](./.github/workflows/security.yml)
@@ -140,8 +140,8 @@ $env:VANTAGE_AGENT_SHARED_TOKEN = "dev-check-agent-token-000000000000000000"
 $env:VANTAGE_CONTROL_PLANE_TOKEN = "dev-check-control-token-000000000000000"
 $env:VANTAGE_SESSION_SIGNING_KEY = "dev-check-session-key-00000000000000000"
 docker compose -f docker-compose.prod.yml config --quiet
-.\scripts\check-setup.ps1 -ComposeFile docker-compose.prod.yml
-.\scripts\build-release.ps1 -Version dev-check
+python scripts/check_setup.py --compose-file docker-compose.prod.yml
+python scripts/build_release.py --version dev-check
 Remove-Item Env:VANTAGE_AGENT_SHARED_TOKEN, Env:VANTAGE_CONTROL_PLANE_TOKEN, Env:VANTAGE_SESSION_SIGNING_KEY
 ```
 

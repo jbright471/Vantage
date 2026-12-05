@@ -12,11 +12,11 @@ Use this as the script and shot list for a short install video. It is written fo
 
 Use demo mode so no private topology is visible:
 
-```powershell
-Copy-Item .env.example .env
-.\scripts\rotate-agent-token.ps1 -EnvFile .env -Apply
-.\scripts\rotate-control-plane-secrets.ps1 -EnvFile .env -Apply -IncludeAuditSigningKey
-(Get-Content .env) -replace '^VANTAGE_DEMO_MODE=.*', "VANTAGE_DEMO_MODE=1" | Set-Content .env
+```bash
+cp .env.example .env  # PowerShell: Copy-Item .env.example .env
+python scripts/rotate_agent_token.py --env-file .env --apply
+python scripts/rotate_control_plane_secrets.py --env-file .env --apply --include-audit-signing-key
+echo "VANTAGE_DEMO_MODE=1" >> .env  # PowerShell: Add-Content .env "VANTAGE_DEMO_MODE=1"
 docker compose up --build -d
 ```
 

@@ -58,15 +58,18 @@ jobs:
           export VANTAGE_CONTROL_PLANE_TOKEN=release-control-token-0000000000000000000
           export VANTAGE_SESSION_SIGNING_KEY=release-session-key-00000000000000000000
           docker compose -f docker-compose.prod.yml config --quiet
+          docker compose -f docker-compose.ghcr.yml config --quiet
 
       - name: Build release bundle
-        shell: pwsh
+        env:
+          TAG_VERSION: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          $version = "${{ github.ref_name }}"
-          if ("${{ github.event_name }}" -eq "workflow_dispatch" -and "${{ inputs.version }}") {
-            $version = "${{ inputs.version }}"
-          }
-          ./scripts/build-release.ps1 -Version $version
+          version="$TAG_VERSION"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "$INPUT_VERSION" ]; then
+            version="$INPUT_VERSION"
+          fi
+          python scripts/build_release.py --version "$version"
 
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -76,9 +79,57 @@ jobs:
             dist/releases/*.zip
             dist/releases/SHA256SUMS.txt
 
-  publish-release:
+  publish-images:
+    # "Clone the repo and build it" asks more of a stranger than "docker
+    # compose up". These images are what docker-compose.ghcr.yml pulls.
     if: startsWith(github.ref, 'refs/tags/')
     needs: build-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Log in to GHCR
+        # The built-in token, used through the registry's own CLI login. No
+        # third-party action is given credentials.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build and push images
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          owner="$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
+          build_and_push() {
+            local name="$1" context="$2" dockerfile="$3"
+            local repo="ghcr.io/${owner}/vantage-${name}"
+            docker build -f "$dockerfile" -t "${repo}:${VERSION}" -t "${repo}:latest" "$context"
+            docker push "${repo}:${VERSION}"
+            docker push "${repo}:latest"
+            echo "pushed ${repo}:${VERSION}"
+          }
+          build_and_push backend . Dockerfile.backend.prod
+          build_and_push frontend ./frontend ./frontend/Dockerfile.prod
+
+      - name: Verify the published images are pullable
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          owner="$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
+          for name in backend frontend; do
+            docker rmi "ghcr.io/${owner}/vantage-${name}:${VERSION}" >/dev/null 2>&1 || true
+            docker pull "ghcr.io/${owner}/vantage-${name}:${VERSION}"
+          done
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [build-release, publish-images]
     runs-on: ubuntu-latest
     permissions:
       contents: write
