@@ -111,6 +111,10 @@ jobs:
 
   container-security:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Only used by the scheduled base-image CVE report at the end of this job.
+      issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build production images
@@ -127,26 +131,112 @@ jobs:
           scan-ref: .
           scanners: vuln,secret,misconfig
           severity: HIGH,CRITICAL
+          ignore-unfixed: true
           exit-code: "1"
           version: v0.70.0
-      - name: Scan backend image
+      # Two kinds of container finding need two kinds of response.
+      #
+      # A vulnerability in something Vantage chose to depend on -- a pip or npm
+      # package -- is ours to fix, so it fails the build.
+      #
+      # A vulnerability in the Debian or Alpine base layer is not. It is fixed when
+      # the upstream image rebuilds, which no pull request here can influence. Gating
+      # on it means every contributor's first PR arrives red for a reason they cannot
+      # act on, so it is reported instead: an artifact on every run, and an issue on
+      # the weekly schedule.
+      - name: Gate on application dependencies in the backend image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: vantage-backend:latest
           cache: false
+          vuln-type: library
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
           version: v0.70.0
-      - name: Scan frontend image
+      - name: Gate on application dependencies in the frontend image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: vantage-frontend:latest
           cache: false
+          vuln-type: library
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
           version: v0.70.0
+      - name: Report base-image CVEs in the backend image
+        if: always()
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: vantage-backend:latest
+          cache: false
+          vuln-type: os
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: "0"
+          format: table
+          output: trivy-base-backend.txt
+          version: v0.70.0
+      - name: Report base-image CVEs in the frontend image
+        if: always()
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: vantage-frontend:latest
+          cache: false
+          vuln-type: os
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: "0"
+          format: table
+          output: trivy-base-frontend.txt
+          version: v0.70.0
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: trivy-base-image-report
+          path: trivy-base-*.txt
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: File or close the base-image CVE issue
+        if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LABEL: base-image-cves
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          cat trivy-base-backend.txt trivy-base-frontend.txt > base-image-cves.txt 2>/dev/null || true
+          existing=$(gh issue list --label "$LABEL" --state open --json number --jq '.[0].number // empty')
+
+          if ! grep -qE '(HIGH|CRITICAL)' base-image-cves.txt; then
+            if [ -n "$existing" ]; then
+              gh issue close "$existing"                 --comment "No HIGH or CRITICAL base-image CVEs in the latest scan. Closing. $RUN_URL"
+            fi
+            echo "No base-image CVEs to report."
+            exit 0
+          fi
+
+          gh label create "$LABEL" --description "Unfixed CVEs in a container base layer" --color BFD4F2 || true
+
+          {
+            echo "The weekly container scan found HIGH or CRITICAL CVEs in a base image layer."
+            echo
+            echo "These are not Vantage dependencies. They clear when the upstream base image"
+            echo "rebuilds, or when Vantage moves to a newer base tag. Nothing in a pull request"
+            echo "fixes them, which is why they are reported here rather than failing CI."
+            echo
+            echo "Scan run: $RUN_URL"
+            echo
+            echo '```'
+            cat base-image-cves.txt
+            echo '```'
+          } > issue-body.md
+
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file issue-body.md
+          else
+            gh issue create               --title "Base-image CVEs as of $(date -u +%Y-%m-%d)"               --label "$LABEL"               --body-file issue-body.md
+          fi
       - name: Generate backend SBOM
         uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
         with:
