@@ -10,7 +10,7 @@ Run Vantage with seeded synthetic data:
 cp .env.example .env  # PowerShell: Copy-Item .env.example .env
 python scripts/rotate_agent_token.py --env-file .env --apply
 python scripts/rotate_control_plane_secrets.py --env-file .env --apply
-(Get-Content .env) -replace '^VANTAGE_DEMO_MODE=.*', "VANTAGE_DEMO_MODE=1" | Set-Content .env
+echo "VANTAGE_DEMO_MODE=1" >> .env  # PowerShell: Add-Content .env "VANTAGE_DEMO_MODE=1"
 docker compose up --build -d
 ```
 

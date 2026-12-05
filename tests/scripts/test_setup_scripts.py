@@ -182,6 +182,17 @@ def test_upsert_does_not_match_a_name_that_merely_starts_the_same(module: Module
 
 
 @pytest.mark.parametrize("module", [rotate_agent_token, rotate_control_plane_secrets])
+def test_upsert_leaves_no_stale_duplicate_behind(module: ModuleType) -> None:
+    """Rotation must revoke the old value, not just shadow it.
+
+    Compose and read_env_file both take the LAST assignment, so replacing only
+    the first would report success while the deployment kept the old secret.
+    """
+    lines = ["TARGET=old", "MIDDLE=1", "TARGET=also-old"]
+    assert module.upsert(lines, "TARGET", "new") == ["TARGET=new", "MIDDLE=1"]
+
+
+@pytest.mark.parametrize("module", [rotate_agent_token, rotate_control_plane_secrets])
 def test_upsert_treats_the_value_literally(module: ModuleType) -> None:
     """A '$1' in a value must survive; the PowerShell original used -replace."""
     assert module.upsert(["TARGET=old"], "TARGET", "a$1b$&c") == ["TARGET=a$1b$&c"]
@@ -228,6 +239,31 @@ def test_agent_shared_token_only_leaves_the_operator_token_alone(tmp_path: Path)
     written = env.read_text(encoding="utf-8")
     assert "VANTAGE_CONTROL_PLANE_TOKEN=keep-this-exact-value" in written
     assert "VANTAGE_AGENT_SHARED_TOKEN=" in written
+
+
+def test_rotating_a_file_with_duplicates_actually_revokes_the_old_secret(tmp_path: Path) -> None:
+    env = tmp_path / ".env"
+    env.write_text(
+        "\n".join(
+            [
+                "VANTAGE_CONTROL_PLANE_TOKEN=stale-first",
+                "KEEP=1",
+                "VANTAGE_CONTROL_PLANE_TOKEN=stale-last",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    rotate_control_plane_secrets.main(["--env-file", str(env), "--apply"])
+
+    written = env.read_text(encoding="utf-8")
+    assert "stale-first" not in written
+    assert "stale-last" not in written
+    assert written.count("VANTAGE_CONTROL_PLANE_TOKEN=") == 1
+    assert "KEEP=1" in written
+    # The effective value, as every reader resolves it, is the new one.
+    assert len(check_setup.read_env_file(env)["VANTAGE_CONTROL_PLANE_TOKEN"]) >= check_setup.MIN_SECRET_LENGTH
 
 
 def test_rotation_generates_distinct_operator_and_session_values(tmp_path: Path) -> None:

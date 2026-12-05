@@ -20,12 +20,20 @@ TOKEN_BYTES = 48
 
 
 def upsert(lines: list[str], name: str, value: str) -> list[str]:
-    """Replace the first assignment of `name`, or append one."""
+    """Set `name` to `value`, leaving no stale assignment behind.
+
+    A dotenv file can carry the same key twice, and Compose, python-dotenv and
+    this project's own reader all take the LAST assignment. Replacing only the
+    first would report a successful rotation while the deployment kept serving
+    on the old secret, so later duplicates are dropped rather than left behind.
+    """
     prefix = f"{name}="
     replaced = False
     result: list[str] = []
     for line in lines:
-        if not replaced and line.lstrip().startswith(prefix):
+        if line.lstrip().startswith(prefix):
+            if replaced:
+                continue
             result.append(f"{name}={value}")
             replaced = True
         else:

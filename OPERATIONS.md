@@ -312,9 +312,16 @@ SQLite backups should use the SQLite backup API instead of copying the database 
 Create a backup from the host path or extracted volume file:
 
 ```bash
+mkdir -p backups
+source_db="vantage.sqlite3"
+target_db="backups/vantage-$(date +%Y%m%d-%H%M%S).sqlite3"
+python -c "import sqlite3, sys; src=sqlite3.connect(sys.argv[1]); dst=sqlite3.connect(sys.argv[2]); src.backup(dst); src.close(); dst.close()" "$source_db" "$target_db"
+```
+
+```powershell
+New-Item -ItemType Directory -Force backups | Out-Null
 $source = "vantage.sqlite3"
 $target = "backups/vantage-$(Get-Date -Format yyyyMMdd-HHmmss).sqlite3"
-mkdir -p backups  # PowerShell: New-Item -ItemType Directory -Force backups | Out-Null
 python -c "import sqlite3, sys; src=sqlite3.connect(sys.argv[1]); dst=sqlite3.connect(sys.argv[2]); src.backup(dst); src.close(); dst.close()" $source $target
 ```
 
