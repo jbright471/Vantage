@@ -1,4 +1,22 @@
+"""Demo mode: a synthetic fleet, so a first run shows what Vantage is for.
+
+Demo mode seeds two nodes and then *supplies their telemetry*. It does not stop
+the poll loop. That matters: node freshness is derived from `last_seen_at`, so a
+fleet that is seeded once and then left alone turns stale within
+`stale_after_seconds` and unreachable soon after. The demo would rot while the
+visitor watched it.
+
+Instead `collect_demo_snapshot` stands in for the collectors, and everything
+downstream -- normalisation, health classification, model placement, warnings,
+the SSE broadcast -- runs exactly as it does against real hardware. The only
+synthetic thing is the observation itself, which keeps demo mode honest about
+the architecture it is demonstrating.
+"""
+
 from datetime import UTC, datetime, timedelta
+import hashlib
+import math
+import os
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -18,8 +36,6 @@ from backend.app.models import (
 
 
 def demo_mode_enabled() -> bool:
-    import os
-
     return os.getenv("VANTAGE_DEMO_MODE", "").strip().lower() in {"1", "true", "yes", "on"}
 
 
@@ -58,17 +74,18 @@ def _seed_demo_nodes(session: Session, now: datetime) -> None:
         {
             "node_id": "demo-worker",
             "display_name": "Demo Worker",
-            "base_url": "http://10.0.0.20:9110",
+            # RFC 5737 documentation range: never routable, and never somebody's host.
+            "base_url": "http://192.0.2.20:9110",
             "role": "remote",
-            "health_status": "degraded",
+            "health_status": "healthy",
             "captured_at": now - timedelta(seconds=8),
             "gpu_json": [{"name": "NVIDIA RTX 3090", "memory_total_mb": 24576, "temperature_c": 62}],
             "cpu_json": {"usage_percent": 41},
             "memory_json": {"used_mb": 28672},
             "ollama_json": {
-                "status": "partial",
+                "status": "ok",
                 "models": [{"name": "llama3.1:8b", "digest": "sha256:demo111"}],
-                "errors": [{"source": "gpu", "error": "Transient telemetry timeout"}],
+                "errors": [],
             },
         },
     ]
@@ -201,12 +218,23 @@ def _seed_demo_runs(session: Session, now: datetime) -> None:
             node_id="demo-worker",
             model_name=None,
             action_type="routing_update",
-            status="submitted_unverified",
+            # Seeded as a completed lifecycle rather than left mid-flight. The
+            # dashboard counts a `submitted_unverified` run as a signal needing
+            # attention, so an in-flight example made the demo read as a fleet
+            # with an outstanding problem. The two-phase story is kept in the
+            # metadata, which is where an operator reads it anyway.
+            status="verified",
             started_at=now - timedelta(minutes=7),
-            ended_at=None,
-            duration_ms=None,
-            summary="Demo routing override submitted for remote worker",
-            metadata_json={"target_node": "demo-worker", "demo": True},
+            ended_at=now - timedelta(minutes=7) + timedelta(seconds=3),
+            duration_ms=2960,
+            summary="Demo routing override submitted for remote worker, then verified",
+            metadata_json={
+                "target_node": "demo-worker",
+                "submitted_unverified_at": (now - timedelta(minutes=7)).isoformat(),
+                "verified_at": (now - timedelta(minutes=7) + timedelta(seconds=3)).isoformat(),
+                "verified": True,
+                "demo": True,
+            },
         ),
         Run(
             run_id="demo-run-eval-failed",
@@ -284,18 +312,110 @@ def _seed_demo_eval_suite(session: Session, now: datetime) -> None:
 
 
 def _seed_demo_warning(session: Session, now: datetime) -> None:
-    if session.get(WarningRecord, "demo-warning-worker-degraded") is not None:
+    """Seed one acknowledged warning.
+
+    Vantage acknowledges warnings rather than deleting them, and this is the
+    example of that. It is seeded `acknowledged`, not `active`, because the
+    dashboard counts every active warning as a signal needing attention: an
+    active example would make a working demo read as a broken fleet. Acknowledged
+    keeps it in the warning history, which is where the behaviour is worth seeing.
+    """
+    if session.get(WarningRecord, "demo-warning-worker-telemetry") is not None:
         return
     session.add(
         WarningRecord(
-            warning_id="demo-warning-worker-degraded",
-            warning_type="demo_degraded_node",
-            severity="warning",
+            warning_id="demo-warning-worker-telemetry",
+            warning_type="demo_acknowledged_example",
+            severity="info",
             node_id="demo-worker",
-            first_seen_at=now - timedelta(minutes=5),
-            last_seen_at=now,
-            status="active",
-            summary="Demo worker is degraded so operators can see warning handling.",
+            first_seen_at=now - timedelta(minutes=42),
+            last_seen_at=now - timedelta(minutes=37),
+            status="acknowledged",
+            summary="Example of an acknowledged warning: GPU telemetry timed out once, then recovered.",
             metadata_json={"demo": True},
         )
     )
+
+
+# Each demo node keeps a stable identity -- same GPU, same memory ceiling, same
+# model list -- while the live numbers move. A dashboard whose values never
+# change does not look live, and looking live is most of what demo mode is for.
+_DEMO_NODE_PROFILES: dict[str, dict] = {
+    "demo-control": {
+        "gpu_name": "NVIDIA RTX 5090",
+        "gpu_memory_total_mb": 32768,
+        "gpu_temperature_c": 54,
+        "cpu_usage_percent": 18,
+        "memory_used_mb": 18432,
+        "models": [
+            {"name": "llama3.1:8b", "digest": "sha256:demo111"},
+            {"name": "qwen2.5-coder:14b", "digest": "sha256:demo222"},
+        ],
+    },
+    "demo-worker": {
+        "gpu_name": "NVIDIA RTX 3090",
+        "gpu_memory_total_mb": 24576,
+        "gpu_temperature_c": 61,
+        "cpu_usage_percent": 37,
+        "memory_used_mb": 28672,
+        "models": [{"name": "llama3.1:8b", "digest": "sha256:demo111"}],
+    },
+}
+
+_DEFAULT_DEMO_PROFILE: dict = {
+    "gpu_name": "NVIDIA RTX 4080",
+    "gpu_memory_total_mb": 16384,
+    "gpu_temperature_c": 57,
+    "cpu_usage_percent": 24,
+    "memory_used_mb": 12288,
+    "models": [{"name": "llama3.1:8b", "digest": "sha256:demo111"}],
+}
+
+
+def _demo_phase(node_id: str, now: datetime) -> float:
+    """A smooth 0..1 wave, offset per node so nodes do not move in lockstep.
+
+    Derived from the clock rather than from `random`, so two calls in the same
+    moment agree and a test can pin the value by pinning the time.
+    """
+    offset = int(hashlib.sha256(node_id.encode("utf-8")).hexdigest()[:8], 16) % 60
+    seconds = (int(now.timestamp()) + offset) % 120
+    return (math.sin(seconds / 120 * 2 * math.pi) + 1) / 2
+
+
+def collect_demo_snapshot(node: Node, now: datetime | None = None) -> dict:
+    """Return a synthetic observation of `node`, shaped like a collector's.
+
+    Stands in for `collect_local_snapshot` / `collect_remote_snapshot` while demo
+    mode is on. The result is deliberately healthy: `ollama_json["status"]` is
+    `ok`, so `classify_health` reports healthy, and `captured_at` is now, so the
+    node stays live instead of ageing into stale and then unreachable.
+    """
+    now = now or datetime.now(UTC)
+    profile = _DEMO_NODE_PROFILES.get(node.node_id, _DEFAULT_DEMO_PROFILE)
+    phase = _demo_phase(node.node_id, now)
+
+    gpu_memory_used_mb = int(profile["gpu_memory_total_mb"] * (0.42 + 0.16 * phase))
+
+    return {
+        "node_id": node.node_id,
+        "captured_at": now,
+        "gpu_json": [
+            {
+                "name": profile["gpu_name"],
+                "memory_total_mb": profile["gpu_memory_total_mb"],
+                "memory_used_mb": gpu_memory_used_mb,
+                "temperature_c": round(profile["gpu_temperature_c"] + 4 * phase),
+                "utilization_percent": round(30 + 45 * phase),
+            }
+        ],
+        "cpu_json": {"usage_percent": round(profile["cpu_usage_percent"] + 9 * phase)},
+        "memory_json": {"used_mb": int(profile["memory_used_mb"] * (0.92 + 0.12 * phase))},
+        "ollama_json": {
+            "status": "ok",
+            "base_urls": [node.base_url],
+            "models": [dict(model) for model in profile["models"]],
+            "errors": [],
+        },
+        "runs_json": [],
+    }
