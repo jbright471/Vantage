@@ -1,6 +1,7 @@
-from fastapi.testclient import TestClient
 from datetime import UTC, datetime
 from pathlib import Path
+
+from fastapi.testclient import TestClient
 
 from backend.app.db import SessionLocal
 from backend.app.main import app
@@ -100,9 +101,12 @@ def test_refresh_node_action_endpoint_verifies_success(monkeypatch) -> None:
 
     with SessionLocal() as session:
         run = session.get(Run, payload["run_id"])
-        snapshot = session.query(NodeSnapshot).filter(NodeSnapshot.node_id == "remote-worker").order_by(
-            NodeSnapshot.snapshot_id.desc()
-        ).first()
+        snapshot = (
+            session.query(NodeSnapshot)
+            .filter(NodeSnapshot.node_id == "remote-worker")
+            .order_by(NodeSnapshot.snapshot_id.desc())
+            .first()
+        )
 
     assert run is not None
     assert run.status == "success"
@@ -111,7 +115,7 @@ def test_refresh_node_action_endpoint_verifies_success(monkeypatch) -> None:
 
 def test_refresh_node_action_endpoint_records_failed_verification(monkeypatch) -> None:
     async def fake_collect(node, runtime_config):
-        raise RuntimeError("collector unavailable")
+        raise RuntimeError("collector unavailable: /opt/vantage/secret-path")
 
     monkeypatch.setattr("backend.app.services.runtime.collect_snapshot_for_node", fake_collect)
 
@@ -123,7 +127,12 @@ def test_refresh_node_action_endpoint_records_failed_verification(monkeypatch) -
     assert payload["status"] == "failed"
     assert payload["node_id"] == "control-plane"
     assert payload["metadata_json"]["verified"] is False
-    assert payload["metadata_json"]["errors"][0]["error"] == "collector unavailable"
+
+    reported = payload["metadata_json"]["errors"][0]["error"]
+    # The response names the failure class and points at the log. The raw exception
+    # text, which can carry host paths, stays out of the response body.
+    assert reported == "RuntimeError. See the control-plane log for detail."
+    assert "secret-path" not in reported
 
 
 def test_set_node_enabled_action_quarantines_node_and_records_run() -> None:
