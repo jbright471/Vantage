@@ -197,6 +197,13 @@ def check_secret(
     Missing and weak are graded separately because they are not the same
     problem: a control-plane token that is merely short still fails the
     deployment, while an unset audit signing key only disables one feature.
+
+    `name` is the environment variable's NAME and is meant to be printed -- an
+    operator cannot fix a setting this does not identify, and the names are
+    public in .env.example. `value` is its contents and is only ever measured,
+    never emitted. CodeQL's py/clear-text-logging-sensitive-data flags the two
+    as one because the identifier contains "token"; see the dismissed alerts
+    on the pull request that introduced this file.
     """
     if not value.strip():
         detail = missing_detail or f"{name} is not set"
