@@ -30,6 +30,12 @@ cd frontend
 npm run build
 ```
 
+Check which lines the backend tests actually reach:
+
+```powershell
+python -m pytest tests -q --cov=backend.app --cov-report=term-missing
+```
+
 Try the public-safe demo flow:
 
 ```powershell
