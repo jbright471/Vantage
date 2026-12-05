@@ -6,10 +6,10 @@ Use this guide when preparing README images, GitHub release media, or a public d
 
 Run Vantage with seeded synthetic data:
 
-```powershell
-Copy-Item .env.example .env
-.\scripts\rotate-agent-token.ps1 -EnvFile .env -Apply
-.\scripts\rotate-control-plane-secrets.ps1 -EnvFile .env -Apply
+```bash
+cp .env.example .env  # PowerShell: Copy-Item .env.example .env
+python scripts/rotate_agent_token.py --env-file .env --apply
+python scripts/rotate_control_plane_secrets.py --env-file .env --apply
 (Get-Content .env) -replace '^VANTAGE_DEMO_MODE=.*', "VANTAGE_DEMO_MODE=1" | Set-Content .env
 docker compose up --build -d
 ```

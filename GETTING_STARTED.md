@@ -6,11 +6,23 @@ This guide is for operators evaluating Vantage from a fresh clone.
 
 Demo mode seeds safe synthetic data so you can inspect the UI, exports, routing, evals, and warnings before connecting real hardware.
 
+On macOS or Linux:
+
+```bash
+cp .env.example .env
+python scripts/rotate_agent_token.py --env-file .env --apply
+python scripts/rotate_control_plane_secrets.py --env-file .env --apply --include-audit-signing-key
+echo "VANTAGE_DEMO_MODE=1" >> .env
+docker compose up --build -d
+```
+
+On Windows PowerShell:
+
 ```powershell
 Copy-Item .env.example .env
-.\scripts\rotate-agent-token.ps1 -EnvFile .env -Apply
-.\scripts\rotate-control-plane-secrets.ps1 -EnvFile .env -Apply -IncludeAuditSigningKey
-(Get-Content .env) -replace '^VANTAGE_DEMO_MODE=.*', "VANTAGE_DEMO_MODE=1" | Set-Content .env
+python scripts/rotate_agent_token.py --env-file .env --apply
+python scripts/rotate_control_plane_secrets.py --env-file .env --apply --include-audit-signing-key
+Add-Content .env "VANTAGE_DEMO_MODE=1"
 docker compose up --build -d
 ```
 
@@ -18,17 +30,20 @@ Open [http://127.0.0.1:5173](http://127.0.0.1:5173).
 
 The browser prompts for the operator token. Copy it to the clipboard without printing it to the terminal:
 
+```bash
+# macOS
+grep '^VANTAGE_CONTROL_PLANE_TOKEN=' .env | cut -d= -f2- | pbcopy
+# Linux (X11 or Wayland)
+grep '^VANTAGE_CONTROL_PLANE_TOKEN=' .env | cut -d= -f2- | xclip -selection clipboard
+```
+
 ```powershell
 ((Get-Content .env | Where-Object { $_ -like 'VANTAGE_CONTROL_PLANE_TOKEN=*' }) -split '=', 2)[1] | Set-Clipboard
 ```
 
 Vantage exchanges the token for a signed, HttpOnly browser session. The token is not stored in browser local storage.
 
-If you want a frozen demo without live polling, also set:
-
-```powershell
-Add-Content .env "VANTAGE_ENABLE_BACKGROUND_POLLING=0"
-```
+Demo mode keeps polling on, so the console shows live, changing telemetry and the freshness states stay honest. Leave `VANTAGE_ENABLE_BACKGROUND_POLLING` alone: switching it off freezes the seed, and the dashboard then decays into `STALE` the way it would for a real fleet you had stopped watching.
 
 ## Connect Real Nodes
 
@@ -38,7 +53,7 @@ Add-Content .env "VANTAGE_ENABLE_BACKGROUND_POLLING=0"
 4. Keep the shared agent secret in `.env` and the agent's protected env file, never in TOML, shell history, or committed docs. New installations use HMAC request signing.
 5. Set `VANTAGE_AGENT_CONTROL_PLANE_CIDRS=<control-plane-ip>/32` during agent installation to apply a per-service systemd network policy, and retain host-firewall or VPN controls as defense in depth. HMAC authenticates requests but does not encrypt telemetry, prompts, or responses.
 6. Start the backend and frontend with `docker compose up --build -d`.
-7. Run `scripts/check-setup.ps1 -RemoteAgentUrl http://<worker-ip>:9110`, then sign in and confirm the node becomes `LIVE`.
+7. Run `python scripts/check_setup.py --remote-agent-url http://<worker-ip>:9110`, then sign in and confirm the node becomes `LIVE`.
 
 `control-plane` is the public-safe local default. Remote workers are opt-in so a clean install does not begin in a degraded state.
 
@@ -64,7 +79,7 @@ The wizard helps with:
 - setting `VANTAGE_LOCAL_OLLAMA_BASE_URLS`
 - restarting and verifying the stack
 
-The wizard does not write files, store secrets, or change routing state. It generates snippets so the operator can review and apply them deliberately. Operator and session secrets must already exist; generate them with `scripts/rotate-control-plane-secrets.ps1` before starting Vantage.
+The wizard does not write files, store secrets, or change routing state. It generates snippets so the operator can review and apply them deliberately. Operator and session secrets must already exist; generate them with `python scripts/rotate_control_plane_secrets.py` before starting Vantage.
 
 ## When Something Looks Wrong
 
