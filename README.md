@@ -5,7 +5,7 @@ Ollama hosts and tells you what is actually true right now — which nodes are u
 which models are really on them, what changed, and what you did about it. It
 never takes them over.
 
-![The Vantage dashboard showing a healthy two-node fleet](docs/screenshots/dashboard-overview.png)
+![The Vantage dashboard showing a healthy two-node fleet](./docs/screenshots/dashboard-overview.png)
 
 ## Quick start
 
@@ -30,7 +30,7 @@ docker compose up --build -d
 ```
 
 To connect real machines, set `VANTAGE_DEMO_MODE=0` and follow
-[GETTING_STARTED.md](./GETTING_STARTED.md). Vantage does not scan your network:
+[GETTING_STARTED.md](./docs/GETTING_STARTED.md). Vantage does not scan your network:
 you install a small agent on each Linux model host and register it by URL.
 
 ## What Vantage is not
@@ -89,37 +89,37 @@ A FastAPI backend polls each node on a short interval, writes a snapshot, and
 pushes the whole state to the browser over SSE. Nothing is cached optimistically,
 and no action reports success it has not verified.
 
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for the detail.
+See [ARCHITECTURE.md](./docs/ARCHITECTURE.md) for the detail.
 
 ## Documentation
 
-**Start here:** [Getting Started](./GETTING_STARTED.md) ·
-[Operator Guide](./OPERATOR_GUIDE.md) · [Architecture](./ARCHITECTURE.md) ·
+**Start here:** [Getting Started](./docs/GETTING_STARTED.md) ·
+[Operator Guide](./docs/OPERATOR_GUIDE.md) · [Architecture](./docs/ARCHITECTURE.md) ·
 [Features](./docs/FEATURES.md)
 
-**Running it:** [Operations](./OPERATIONS.md) ·
-[Portainer Deployment](./PORTAINER.md) · [Release Packaging](./RELEASE.md) ·
+**Running it:** [Operations](./docs/OPERATIONS.md) ·
+[Portainer Deployment](./docs/PORTAINER.md) · [Release Packaging](./docs/RELEASE.md) ·
 [Changelog](./CHANGELOG.md)
 
 **Security:** [Security Policy](./SECURITY.md) ·
 [Threat Model](./docs/security/THREAT_MODEL.md) ·
 [Agent Authentication](./docs/security/AGENT_AUTH.md) ·
 [Audit Exports](./docs/security/AUDIT_EXPORTS.md) ·
-[Security Audit](./SECURITY_AUDIT.md)
+[Security Audit](./docs/security/SECURITY_AUDIT.md)
 
-**Extending it:** [Remote Agent Contract](./AGENT_CONTRACT.md) ·
+**Extending it:** [Remote Agent Contract](./docs/AGENT_CONTRACT.md) ·
 [Integrations](./docs/integrations/INTEGRATIONS.md) ·
 [n8n Examples](./docs/integrations/N8N_EXAMPLES.md) ·
 [Collector Plugins](./docs/integrations/COLLECTOR_PLUGINS.md)
 
 **Project:** [Roadmap](./ROADMAP.md) · [Contributing](./CONTRIBUTING.md) ·
-[Support](./SUPPORT.md) · [Screenshot Guide](./SCREENSHOTS.md)
+[Support](./SUPPORT.md) · [Screenshot Guide](./docs/SCREENSHOTS.md)
 
 ## Status
 
 Vantage is pre-1.0 and built for a single operator running a handful of
 machines. The test suite runs on every pull request, and the security posture is
-documented in [SECURITY_AUDIT.md](./SECURITY_AUDIT.md) rather than asserted.
+documented in [SECURITY_AUDIT.md](./docs/security/SECURITY_AUDIT.md) rather than asserted.
 
 What it is conservative about, deliberately: distributed control, host-level
 remediation, and anything that would make your model hosts depend on Vantage

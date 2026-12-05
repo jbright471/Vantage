@@ -24,28 +24,19 @@ import zipfile
 ROOT = Path(__file__).resolve().parent.parent
 
 # Individual files copied whether or not git tracks them, if present.
+# The operator documentation is not listed here: it lives under docs/,
+# which TRACKED_PATHS expands in full.
 FILES = [
     ".env.example",
     ".env.production.example",
     "README.md",
     "LICENSE",
     "CHANGELOG.md",
-    "ARCHITECTURE.md",
-    "AGENT_CONTRACT.md",
-    "GETTING_STARTED.md",
-    "OPERATIONS.md",
-    "OPERATOR_GUIDE.md",
-    "PORTAINER.md",
-    "RELEASE.md",
-    "RELEASE_ANNOUNCEMENT_TEMPLATE.md",
-    "LOCAL_NODE_AGENT.md",
     "SECURITY.md",
-    "SECURITY_AUDIT.md",
     ".security/findings.json",
     "CONTRIBUTING.md",
     "CODE_OF_CONDUCT.md",
     "SUPPORT.md",
-    "SCREENSHOTS.md",
     "ROADMAP.md",
     "pyproject.toml",
     "alembic.ini",
