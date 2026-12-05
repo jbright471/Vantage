@@ -40,7 +40,7 @@ enabled = true
 [[nodes]]
 node_id = "remote-worker"
 display_name = "Remote Worker"
-base_url = "http://10.0.0.25:9110"
+base_url = "http://192.0.2.25:9110"
 role = "remote"
 enabled = true
         """.strip(),

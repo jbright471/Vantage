@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from backend.app.api.auth import require_external_api_token
 from backend.app.collectors.registry import default_collector_registry
 from backend.app.db import SessionLocal
+from backend.app.errors import describe_exception
 from backend.app.services.integrations import (
     build_integration_events,
     build_integration_health,
@@ -104,7 +105,10 @@ async def dispatch_integration_webhook(
         with SessionLocal() as session:
             return record_integration_dispatch(session, result)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=400,
+            detail=describe_exception(exc, context="integration dispatch"),
+        ) from exc
 
 
 @router.post("/integrations/import/router-runs", status_code=201)

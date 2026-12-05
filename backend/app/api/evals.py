@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 
 from backend.app.config import DEFAULT_BOOTSTRAP_CONFIG_PATH, load_bootstrap_config
 from backend.app.db import SessionLocal
+from backend.app.errors import UnknownResourceError, describe_exception
 from backend.app.models import EvalCase, EvalSchedule, EvalSuite, ModelPlacement, Node, Run
 from backend.app.services.eval_presets import (
     delete_eval_intelligence_preset,
@@ -377,7 +378,10 @@ def create_schedule(payload: EvalScheduleCreate) -> dict:
                 auto_execute=payload.auto_execute,
             )
         except ValueError as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
+            raise HTTPException(
+                status_code=409,
+                detail=describe_exception(exc, context="eval schedule upsert"),
+            ) from exc
         session.commit()
         suite = session.get(EvalSuite, schedule.suite_id)
         return serialize_eval_schedule(schedule, suite.name if suite else None)
@@ -450,9 +454,13 @@ def queue_schedule_now(schedule_id: str) -> dict:
         try:
             result = queue_eval_schedule_now(session, schedule_id)
         except ValueError as exc:
-            message = str(exc)
-            status_code = 404 if message.startswith("Unknown eval schedule") else 409
-            raise HTTPException(status_code=status_code, detail=message) from exc
+            # The status comes from the error type. Matching the start of the
+            # message meant rewording it silently turned a 404 into a 409.
+            status_code = 404 if isinstance(exc, UnknownResourceError) else 409
+            raise HTTPException(
+                status_code=status_code,
+                detail=describe_exception(exc, context=f"queueing eval schedule {schedule_id}"),
+            ) from exc
         session.commit()
         schedule = session.get(EvalSchedule, schedule_id)
         suite = session.get(EvalSuite, result["suite_id"])

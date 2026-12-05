@@ -40,8 +40,8 @@ Run this checklist before publishing a GitHub release or sharing a release bundl
 - [ ] Frontend tests pass.
 - [ ] Frontend production build passes.
 - [ ] `docker compose -f docker-compose.prod.yml config --quiet` passes.
-- [ ] `scripts/check-setup.ps1` passes or reports only expected warnings.
-- [ ] `scripts/build-release.ps1 -Version <version>` produces zip and SHA256 files.
+- [ ] `python scripts/check_setup.py` passes or reports only expected warnings.
+- [ ] `python scripts/build_release.py --version <version>` produces zip and SHA256 files.
 - [ ] Release bundle scan finds no real secrets, local paths, private IPs, or database files.
 - [ ] The SHA-pinned GitHub security workflow is green for the exact release commit.
 - [ ] Gitleaks, dependency review, npm/pip/OSV audits, Semgrep, CodeQL, and Trivy report no blocking findings.

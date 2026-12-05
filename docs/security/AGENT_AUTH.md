@@ -69,13 +69,13 @@ Keep clocks synchronized across the control-plane and agent nodes. If clocks dri
 Generate a new token:
 
 ```powershell
-.\scripts\rotate-agent-token.ps1
+python scripts/rotate_agent_token.py
 ```
 
 Apply it to a local env file:
 
 ```powershell
-.\scripts\rotate-agent-token.ps1 -EnvFile .env.production -Apply
+python scripts/rotate_agent_token.py --env-file .env.production --apply
 ```
 
 Then update every remote agent env file with the same token, restart the backend, restart each agent, and verify the remote `/health` endpoints.

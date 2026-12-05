@@ -1371,3 +1371,30 @@ def test_clean_auto_execute_eval_schedule_resolves_existing_warning(monkeypatch)
     assert summary["runs_failed"] == 0
     assert warning is not None
     assert warning.status == "resolved"
+
+
+def test_queue_now_answers_404_for_an_unknown_schedule() -> None:
+    """The 404 branch had no test, which is how a fragile check survived.
+
+    The handler used to pick its status with
+    `message.startswith("Unknown eval schedule")`, so rewording the message
+    would have silently turned this into a 409. It now asks the error's type.
+    """
+    with TestClient(app) as client:
+        response = client.post("/api/evals/schedules/no-such-schedule/queue-now")
+
+    assert response.status_code == 404
+    assert "no-such-schedule" in response.json()["detail"]
+
+
+def test_queue_now_detail_stays_operator_readable() -> None:
+    """Routing these through describe_exception must not flatten the message.
+
+    Vantage wrote "Unknown eval schedule '<id>'" for the operator; it has to
+    survive, rather than becoming "ValueError. See the control-plane log".
+    """
+    with TestClient(app) as client:
+        detail = client.post("/api/evals/schedules/no-such-schedule/queue-now").json()["detail"]
+
+    assert detail == "Unknown eval schedule 'no-such-schedule'"
+    assert "See the control-plane log" not in detail
