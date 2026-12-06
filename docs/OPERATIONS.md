@@ -10,7 +10,7 @@ Requirements:
 
 - Docker Desktop with WSL2 enabled on Windows
 - Git
-- Existing local router/Ollama-compatible endpoints if you want live model inventory. On the control-plane host, use `http://127.0.0.1:11400`.
+- Existing local Ollama-compatible endpoints if you want live model inventory. The default is Ollama's own `http://127.0.0.1:11434`; set `VANTAGE_LOCAL_OLLAMA_BASE_URLS` if a router fronts your endpoints on another port, such as `http://127.0.0.1:11400`.
 
 Create a local secret file with independent agent, operator, and session secrets:
 

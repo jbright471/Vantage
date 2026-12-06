@@ -100,7 +100,7 @@ describe("SetupWizardDrawer", () => {
     expect(screen.getByText(/allow TCP 9110 only from the control-plane/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(screen.getByText(/VANTAGE_LOCAL_OLLAMA_BASE_URLS=http:\/\/host.docker.internal:11400/)).toBeTruthy();
+    expect(screen.getByText(/VANTAGE_LOCAL_OLLAMA_BASE_URLS=http:\/\/host.docker.internal:11434/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(screen.getByText("Restart commands")).toBeTruthy();

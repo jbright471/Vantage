@@ -85,23 +85,29 @@ The GitHub Pages workflow publishes public-safe product assets from `docs/produc
 1. Confirm tests and builds pass locally.
 2. Back up any live SQLite database before updating.
 3. Update `ROADMAP.md`, `OPERATIONS.md`, `SECURITY.md`, and relevant contract docs.
-4. Update `CHANGELOG.md` and draft release notes from `RELEASE_ANNOUNCEMENT_TEMPLATE.md`.
-5. Run demo mode and capture any screenshots using `SCREENSHOTS.md`.
-6. Run `python scripts/build_release.py --version <version>`.
-7. Inspect the generated zip and confirm no secrets or local IPs are present.
-8. Run through `docs/security/RELEASE_SECURITY_CHECKLIST.md`.
-9. Verify the GitHub security workflow is green for the exact commit and retain its SBOM artifacts.
-10. Verify `scripts/verify-audit-bundle.py` is included if signed bundle exports are part of the release promise.
-11. Complete the unchecked external-host items in `docs/architecture/V1_MULTI_NODE_ACCEPTANCE.md`: a clean external-user Linux install, the starter eval suite, and source-scoped denial from an unrelated LAN address. The authorized-worker upgrade and restart-recovery paths are verified.
-12. Verify the checksum file exists.
-13. Tag the release:
+4. Update `CHANGELOG.md` and draft release notes from `RELEASE_ANNOUNCEMENT_TEMPLATE.md`. Finished notes and community drafts go under `releases/`; `releases/V1.0.0_RELEASE_NOTES.md` and `releases/V1.0.0_ANNOUNCEMENT.md` are the worked examples.
+5. Rehearse the operator install from the generated bundle, not from the checkout, and record the timings, the decisions the docs leave to the operator, and what the rehearsal is not evidence for. `releases/V1_INSTALL_REHEARSAL.md` is the v1.0.0 record.
+6. Run demo mode and capture any screenshots using `SCREENSHOTS.md`.
+7. Run `python scripts/build_release.py --version <version>`.
+8. Inspect the generated zip and confirm no secrets or local IPs are present.
+9. Run through `docs/security/RELEASE_SECURITY_CHECKLIST.md`.
+10. Verify the GitHub security workflow is green for the exact commit and retain its SBOM artifacts.
+11. Verify `scripts/verify-audit-bundle.py` is included if signed bundle exports are part of the release promise.
+12. Complete the unchecked external-host items in `docs/architecture/V1_MULTI_NODE_ACCEPTANCE.md`: a clean external-user Linux install, the starter eval suite, and source-scoped denial from an unrelated LAN address. The authorized-worker upgrade and restart-recovery paths are verified.
+13. Verify the checksum file exists.
+14. Tag the release:
+
+An annotated tag, so the release carries a message and an author:
 
 ```powershell
-git tag v0.1.0
-git push origin v0.1.0
+git tag -a v1.0.0 -m "Vantage v1.0.0"
+git push origin v1.0.0
 ```
 
-14. Verify the GitHub release contains the zip and `SHA256SUMS.txt`.
+Tag the commit on the default branch. The workflow builds the images it publishes from
+the tagged tree, so a tag on a branch that has not merged yet publishes that branch.
+
+15. Verify the GitHub release contains the zip and `SHA256SUMS.txt`.
 
 Optional local scan:
 

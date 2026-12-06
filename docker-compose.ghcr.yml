@@ -28,7 +28,7 @@ services:
       VANTAGE_DATABASE_URL: "${VANTAGE_DATABASE_URL:-sqlite+pysqlite:////data/vantage.sqlite3}"
       # Stock Ollama first, then the port Vantage's own router convention uses.
       # Endpoints that are not listening are reported as such, not guessed at.
-      VANTAGE_LOCAL_OLLAMA_BASE_URLS: "${VANTAGE_LOCAL_OLLAMA_BASE_URLS:-http://host.docker.internal:11434,http://host.docker.internal:11400}"
+      VANTAGE_LOCAL_OLLAMA_BASE_URLS: "${VANTAGE_LOCAL_OLLAMA_BASE_URLS:-http://host.docker.internal:11434}"
       VANTAGE_AGENT_AUTH_MODE: "${VANTAGE_AGENT_AUTH_MODE:-hmac}"
       VANTAGE_SESSION_COOKIE_SECURE: "${VANTAGE_SESSION_COOKIE_SECURE:-0}"
       VANTAGE_DEMO_MODE: "${VANTAGE_DEMO_MODE:-0}"

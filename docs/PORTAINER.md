@@ -49,7 +49,7 @@ Create Portainer stack environment variables or secrets:
 | `VANTAGE_DISCORD_WEBHOOK_URL` | No | Discord-compatible webhook target. |
 | `VANTAGE_WEBHOOK_ALLOWED_HOSTS` | For webhooks | Required comma-separated exact hostname or `hostname:port` allowlist for webhook dispatch. |
 | `VANTAGE_WEBHOOK_ALLOW_PRIVATE_NETWORKS` | No | Defaults to `0`; set to `1` only for explicitly allowlisted RFC1918/ULA receivers on a trusted network. |
-| `VANTAGE_LOCAL_OLLAMA_BASE_URLS` | No | Comma-separated local Ollama-compatible/router endpoints reachable from the backend container. From the control-plane host, use `http://host.docker.internal:11400` inside Docker or `http://127.0.0.1:11400` on the host itself. |
+| `VANTAGE_LOCAL_OLLAMA_BASE_URLS` | No | Comma-separated local Ollama-compatible/router endpoints reachable from the backend container. Defaults to Ollama's own port, `http://host.docker.internal:11434` inside Docker or `http://127.0.0.1:11434` on the host itself. Point it at a router instead if one fronts your endpoints, for example `http://host.docker.internal:11400`. |
 | `VANTAGE_DATABASE_URL` | No | Overrides the default SQLite location. Production Compose defaults to `sqlite+pysqlite:////data/vantage.sqlite3`; Postgres URLs can use `postgresql+psycopg://...`. |
 
 Do not paste real tokens or audit signing keys into the Compose file, docs, screenshots, or GitHub issues.
@@ -147,7 +147,7 @@ Install the remote agent on each Linux worker:
 ```bash
 sudo VANTAGE_AGENT_SHARED_TOKEN="<same-token-as-remote-agents>" \
   VANTAGE_AGENT_NODE_ID="<your-node-id>" \
-  VANTAGE_AGENT_OLLAMA_BASE_URLS="http://127.0.0.1:11400" \
+  VANTAGE_AGENT_OLLAMA_BASE_URLS="http://127.0.0.1:11434" \
   bash deploy/agent/install.sh
 ```
 

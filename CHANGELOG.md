@@ -6,6 +6,8 @@ This project follows a pragmatic Keep a Changelog style and uses semantic versio
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-05
+
 ### Added
 
 - Fail-closed single-operator authentication with signed HttpOnly sessions, CSRF protection, Bearer support for trusted scripts, login throttling, and a dedicated browser login gate.
@@ -13,6 +15,12 @@ This project follows a pragmatic Keep a Changelog style and uses semantic versio
 - Threat model, authentication ADR, comprehensive security audit, machine-readable findings, Dependabot configuration, and a scheduled security workflow covering Gitleaks, dependency review, npm/pip/OSV audits, Semgrep, CodeQL, Trivy, and CycloneDX SBOMs.
 - Safe operator/session and agent secret-rotation helpers plus regression coverage for missing and weak authentication configuration.
 - Explicit routing evaluation-evidence states (`validated`, `failed`, `unverified`, `stale`) surfaced on every dry-run decision, with `allow_unverified` and `allow_stale_evidence` opt-ins, an optional `required_eval_suite_id` scope, and a configurable `eval_evidence_max_age_seconds` recency window.
+- An install path that does not require PowerShell: a POSIX shell installer for the remote agent, and shell-equivalent commands throughout the operator documentation.
+- Published container images on GitHub Container Registry with a `docker-compose.ghcr.yml` stack, so a first run no longer has to build images locally.
+- Documentation guards in the test suite: every repository-relative link has to resolve, and every fenced command block has to name the shell it is written for.
+- Tests for the setup checker and the secret-rotation helpers, which previously had none.
+- Backend coverage for the scheduled report worker, the SSE event broker, and remote-agent client construction. Each was under 60%; each is now fully covered, including the line that keeps agent authentication on HMAC rather than falling back to a bearer header.
+- A guard that the defaults shipped in code, bootstrap config, both environment templates, and all three Compose files agree with each other.
 
 ### Changed
 
@@ -23,11 +31,24 @@ This project follows a pragmatic Keep a Changelog style and uses semantic versio
 - Container bases and GitHub Actions are pinned immutably, release builds use tracked files only, and the frontend/Python dependency graphs are clean under the configured audits.
 - Setup, operator, contributor, and release documentation now reflects mandatory operator/session secrets and authenticated browser access.
 - The development Compose stack now keeps SQLite in a `vantage_dev_data` volume at `/data/vantage.sqlite3` instead of the bind-mounted checkout, so the non-root backend can write it on Linux hosts. Existing development data in `./vantage.sqlite3` is no longer used by default; set `VANTAGE_DATABASE_URL=sqlite+pysqlite:///./vantage.sqlite3` to keep using it where the host permits.
+- **The default local Ollama endpoint is now `http://127.0.0.1:11434`, Ollama's own port, instead of `http://127.0.0.1:11400`.** The old default was a router port specific to the machine Vantage was developed on, so a stock install polled a port nothing was bound to, listed no models, and reported the node's Ollama status as `error` with nothing on screen explaining why. If a router fronts your endpoints, set `VANTAGE_LOCAL_OLLAMA_BASE_URLS=http://127.0.0.1:11400` or put the URL in `config/vantage.bootstrap.toml`; existing installs that relied on the old default need that one line.
+- `docker-compose.ghcr.yml` no longer defaults to two endpoints. A node's Ollama status is `error` if any configured endpoint fails, so shipping both ports guaranteed a permanent error wherever only one was bound.
+- The README now introduces Vantage to someone who has never heard of it, leading with what it observes rather than with a feature list.
+- Operator documentation moved under `docs/`, leaving a navigable repository root.
+- `EvalsPage.tsx` and the frontend API client were split behind stable boundaries, with the existing frontend suite as the guard. No behaviour change.
+- API responses no longer carry raw host error text; failures are described without leaking paths, addresses, or exception detail.
+- The login-failure table is bounded, so repeated failed logins can no longer grow memory without limit.
+- Secret rotation now revokes the previous secret instead of leaving it valid alongside the new one.
 
 ### Fixed
 
 - Release bundles now retain the required environment templates and other tracked dotfiles on Linux runners.
 - The `desktop-local` browser smoke test, which failed on every run because the development backend could not create its SQLite database in the bind-mounted checkout. Its readiness check now also waits for the frontend.
+- A demo-data guard that failed for one second in every sixty. It searched for the literal `10.`, which a serialized timestamp carries whenever its seconds field happens to be 10, so the suite went red on a clock rather than on a leak. Addresses are now parsed rather than matched as substrings.
+- Live polling no longer overwrites demo mode's synthetic state.
+- The three commands printed on the landing page now work as written.
+- The operator guide drawer shown in the README screenshot.
+- The setup report no longer prints secret values, and the setup script stays parseable.
 
 ### Security
 
