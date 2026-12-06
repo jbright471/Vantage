@@ -3,7 +3,6 @@ from fastapi.testclient import TestClient
 from agent.app.auth import clear_replay_cache, sign_request_message, signature_message
 from agent.app.main import app
 
-
 TEST_AGENT_TOKEN = "agent-test-token-0000000000000000000000"
 
 

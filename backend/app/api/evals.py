@@ -1,7 +1,7 @@
 from collections import defaultdict
 import csv
-import io
 from datetime import UTC, datetime, timedelta
+import io
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -10,18 +10,19 @@ from sqlalchemy import func, select
 
 from backend.app.config import DEFAULT_BOOTSTRAP_CONFIG_PATH, load_bootstrap_config
 from backend.app.db import SessionLocal
+from backend.app.errors import UnknownResourceError, describe_exception
 from backend.app.models import EvalCase, EvalSchedule, EvalSuite, ModelPlacement, Node, Run
+from backend.app.services.eval_presets import (
+    delete_eval_intelligence_preset,
+    list_eval_intelligence_presets,
+    upsert_eval_intelligence_preset,
+)
 from backend.app.services.eval_schedules import (
     create_eval_schedule,
     list_eval_schedules,
     queue_eval_schedule_now,
     serialize_eval_schedule,
     update_eval_schedule,
-)
-from backend.app.services.eval_presets import (
-    delete_eval_intelligence_preset,
-    list_eval_intelligence_presets,
-    upsert_eval_intelligence_preset,
 )
 from backend.app.services.evals import (
     build_eval_assisted_summary_run,
@@ -193,11 +194,7 @@ def install_starter_eval_suite() -> dict:
     with SessionLocal() as session:
         suites = session.scalars(select(EvalSuite)).all()
         existing = next(
-            (
-                suite
-                for suite in suites
-                if (suite.metadata_json or {}).get("template_id") == STARTER_EVAL_TEMPLATE_ID
-            ),
+            (suite for suite in suites if (suite.metadata_json or {}).get("template_id") == STARTER_EVAL_TEMPLATE_ID),
             None,
         )
         if existing is not None:
@@ -302,7 +299,18 @@ def export_eval_history_csv(query: EvalHistoryQuery = Depends(_eval_history_quer
         rows = _build_eval_history_payload(session, query)["recent_runs"]
 
     buffer = io.StringIO()
-    fieldnames = ["run_id", "suite_id", "suite_name", "case_id", "case_name", "model_name", "node_id", "passed", "score", "started_at"]
+    fieldnames = [
+        "run_id",
+        "suite_id",
+        "suite_name",
+        "case_id",
+        "case_name",
+        "model_name",
+        "node_id",
+        "passed",
+        "score",
+        "started_at",
+    ]
     writer = csv.DictWriter(buffer, fieldnames=fieldnames)
     writer.writeheader()
     for row in rows:
@@ -370,7 +378,10 @@ def create_schedule(payload: EvalScheduleCreate) -> dict:
                 auto_execute=payload.auto_execute,
             )
         except ValueError as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
+            raise HTTPException(
+                status_code=409,
+                detail=describe_exception(exc, context="eval schedule upsert"),
+            ) from exc
         session.commit()
         suite = session.get(EvalSuite, schedule.suite_id)
         return serialize_eval_schedule(schedule, suite.name if suite else None)
@@ -443,9 +454,13 @@ def queue_schedule_now(schedule_id: str) -> dict:
         try:
             result = queue_eval_schedule_now(session, schedule_id)
         except ValueError as exc:
-            message = str(exc)
-            status_code = 404 if message.startswith("Unknown eval schedule") else 409
-            raise HTTPException(status_code=status_code, detail=message) from exc
+            # The status comes from the error type. Matching the start of the
+            # message meant rewording it silently turned a 404 into a 409.
+            status_code = 404 if isinstance(exc, UnknownResourceError) else 409
+            raise HTTPException(
+                status_code=status_code,
+                detail=describe_exception(exc, context=f"queueing eval schedule {schedule_id}"),
+            ) from exc
         session.commit()
         schedule = session.get(EvalSchedule, schedule_id)
         suite = session.get(EvalSuite, result["suite_id"])
@@ -583,12 +598,13 @@ def delete_eval_suite(suite_id: str) -> Response:
         suite = session.get(EvalSuite, suite_id)
         if suite is None:
             raise HTTPException(status_code=404, detail=f"Unknown eval suite '{suite_id}'")
-        case_count = session.scalar(select(func.count()).select_from(EvalCase).where(EvalCase.suite_id == suite_id)) or 0
+        case_count = (
+            session.scalar(select(func.count()).select_from(EvalCase).where(EvalCase.suite_id == suite_id)) or 0
+        )
         if case_count:
             raise HTTPException(status_code=409, detail="Delete eval cases before deleting this suite")
         schedule_count = (
-            session.scalar(select(func.count()).select_from(EvalSchedule).where(EvalSchedule.suite_id == suite_id))
-            or 0
+            session.scalar(select(func.count()).select_from(EvalSchedule).where(EvalSchedule.suite_id == suite_id)) or 0
         )
         if schedule_count:
             raise HTTPException(status_code=409, detail="Delete eval schedules before deleting this suite")
@@ -603,7 +619,9 @@ def create_eval_case(suite_id: str, payload: EvalCaseCreate) -> dict:
         suite = session.get(EvalSuite, suite_id)
         if suite is None:
             raise HTTPException(status_code=404, detail=f"Unknown eval suite '{suite_id}'")
-        case_count = session.scalar(select(func.count()).select_from(EvalCase).where(EvalCase.suite_id == suite_id)) or 0
+        case_count = (
+            session.scalar(select(func.count()).select_from(EvalCase).where(EvalCase.suite_id == suite_id)) or 0
+        )
         session.add(
             EvalCase(
                 case_id=str(uuid4()),
@@ -648,7 +666,9 @@ def duplicate_eval_case(suite_id: str, case_id: str) -> dict:
         eval_case = session.get(EvalCase, case_id)
         if eval_case is None or eval_case.suite_id != suite_id:
             raise HTTPException(status_code=404, detail=f"Unknown eval case '{case_id}'")
-        case_count = session.scalar(select(func.count()).select_from(EvalCase).where(EvalCase.suite_id == suite_id)) or 0
+        case_count = (
+            session.scalar(select(func.count()).select_from(EvalCase).where(EvalCase.suite_id == suite_id)) or 0
+        )
         session.add(
             EvalCase(
                 case_id=str(uuid4()),
@@ -864,7 +884,9 @@ def _build_eval_schedule_health(session, *, model_name: str | None = None, node_
         query = query.where(EvalSchedule.node_id == node_id)
     for schedule in session.scalars(query).all():
         metadata = schedule.metadata_json or {}
-        last_auto_execute = metadata.get("last_auto_execute") if isinstance(metadata.get("last_auto_execute"), dict) else {}
+        last_auto_execute = (
+            metadata.get("last_auto_execute") if isinstance(metadata.get("last_auto_execute"), dict) else {}
+        )
         rows.append(
             {
                 "schedule_id": schedule.schedule_id,

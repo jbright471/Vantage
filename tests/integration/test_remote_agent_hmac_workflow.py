@@ -6,7 +6,6 @@ from agent.app.auth import clear_replay_cache
 from agent.app.main import app as agent_app
 from backend.app.collectors.remote import RemoteAgentClient
 
-
 TEST_AGENT_TOKEN = "integration-agent-token-00000000000000000000"
 
 
@@ -36,6 +35,7 @@ def test_control_plane_transport_reaches_real_agent_contract_with_hmac(monkeypat
     )
 
     with TestClient(agent_app) as contract_client:
+
         class AgentAsyncClientBridge:
             def __init__(self, *, timeout: float) -> None:
                 assert timeout == 5.0

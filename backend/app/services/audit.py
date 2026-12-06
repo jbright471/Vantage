@@ -1,12 +1,11 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
 import hashlib
 import hmac
 import json
 import os
-from datetime import UTC, datetime
 from typing import Any
-
 
 AUDIT_SIGNING_KEY_ENV = "VANTAGE_AUDIT_SIGNING_KEY"
 AUDIT_KEY_ID_ENV = "VANTAGE_AUDIT_KEY_ID"

@@ -1,7 +1,7 @@
 from fastapi import Depends, FastAPI
 
-from agent.app.auth import require_agent_auth
 from agent.app import collectors
+from agent.app.auth import require_agent_auth
 from agent.app.resource_limits import require_agent_operation_capacity
 from agent.app.schemas import (
     CapabilityCheckRequest,

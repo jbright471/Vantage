@@ -9,9 +9,11 @@ from typing import Any
 
 import httpx
 
+from backend.app.errors import OperatorVisibleError
 
-class AgentAuthenticationError(RuntimeError):
-    pass
+
+class AgentAuthenticationError(OperatorVisibleError, RuntimeError):
+    """The remote agent rejected, or could not be given, Vantage's credentials."""
 
 
 class RemoteAgentClient:

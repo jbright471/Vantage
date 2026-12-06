@@ -1,5 +1,5 @@
-from datetime import UTC, datetime, timedelta
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -38,7 +38,9 @@ def prune_snapshots(
     reference = now or datetime.now(UTC)
     cutoff = reference - timedelta(hours=retention_hours)
     snapshots = session.scalars(
-        select(NodeSnapshot).order_by(NodeSnapshot.node_id, NodeSnapshot.captured_at.desc(), NodeSnapshot.snapshot_id.desc())
+        select(NodeSnapshot).order_by(
+            NodeSnapshot.node_id, NodeSnapshot.captured_at.desc(), NodeSnapshot.snapshot_id.desc()
+        )
     ).all()
     snapshots_by_node: dict[str, list[NodeSnapshot]] = {}
     for snapshot in snapshots:

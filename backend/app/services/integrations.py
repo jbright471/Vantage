@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-import ipaddress
-import os
-import socket
-import smtplib
 from datetime import UTC, datetime
 from email.message import EmailMessage
+import ipaddress
+import os
+import smtplib
+import socket
 from typing import Any
 from urllib.parse import urlparse
 
@@ -13,11 +13,11 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.app.errors import OperatorVisibleValueError
 from backend.app.models import Run, WarningRecord
 from backend.app.services.app_settings import get_app_setting, set_app_setting
 from backend.app.services.runs import serialize_run
 from backend.app.services.security_events import list_security_event_counters
-
 
 GENERIC_WEBHOOK_URL_ENV = "VANTAGE_WEBHOOK_URL"
 SLACK_WEBHOOK_URL_ENV = "VANTAGE_SLACK_WEBHOOK_URL"
@@ -165,16 +165,16 @@ def _require_public_webhook_addresses(hostname: str, port: int) -> None:
     try:
         address_info = socket.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)
     except OSError as exc:
-        raise ValueError("Webhook target could not be resolved") from exc
+        raise OperatorVisibleValueError("Webhook target could not be resolved") from exc
     if not address_info:
-        raise ValueError("Webhook target could not be resolved")
+        raise OperatorVisibleValueError("Webhook target could not be resolved")
 
     for info in address_info:
         address = info[4][0].split("%", 1)[0]
         try:
             parsed_address = ipaddress.ip_address(address)
         except ValueError as exc:
-            raise ValueError("Webhook target resolved to an invalid address") from exc
+            raise OperatorVisibleValueError("Webhook target resolved to an invalid address") from exc
         private_networks_allowed = os.getenv(WEBHOOK_ALLOW_PRIVATE_NETWORKS_ENV, "").lower() in {
             "1",
             "true",
@@ -185,25 +185,27 @@ def _require_public_webhook_addresses(hostname: str, port: int) -> None:
             parsed_address in network for network in PRIVATE_WEBHOOK_NETWORKS
         )
         if not parsed_address.is_global and not is_explicitly_allowed_private:
-            raise ValueError("Webhook target resolves to a non-public address")
+            raise OperatorVisibleValueError("Webhook target resolves to a non-public address")
 
 
 def validate_webhook_target(url: str) -> None:
     parsed = urlparse(url)
     if parsed.scheme not in {"http", "https"} or not parsed.netloc or not parsed.hostname:
-        raise ValueError("Webhook target must be an http or https URL")
+        raise OperatorVisibleValueError("Webhook target must be an http or https URL")
     if parsed.username or parsed.password:
-        raise ValueError("Webhook target must not include user information")
+        raise OperatorVisibleValueError("Webhook target must not include user information")
     try:
         target_port = parsed.port or (443 if parsed.scheme == "https" else 80)
     except ValueError as exc:
-        raise ValueError("Webhook target port is invalid") from exc
+        raise OperatorVisibleValueError("Webhook target port is invalid") from exc
 
-    allowed_hosts = {host.strip().lower() for host in os.getenv(WEBHOOK_ALLOWED_HOSTS_ENV, "").split(",") if host.strip()}
+    allowed_hosts = {
+        host.strip().lower() for host in os.getenv(WEBHOOK_ALLOWED_HOSTS_ENV, "").split(",") if host.strip()
+    }
     if not allowed_hosts:
-        raise ValueError("VANTAGE_WEBHOOK_ALLOWED_HOSTS must explicitly allow the webhook target")
+        raise OperatorVisibleValueError("VANTAGE_WEBHOOK_ALLOWED_HOSTS must explicitly allow the webhook target")
     if not any(_target_matches_allowed_host(url, allowed_host) for allowed_host in allowed_hosts):
-        raise ValueError("Webhook target host is not in VANTAGE_WEBHOOK_ALLOWED_HOSTS")
+        raise OperatorVisibleValueError("Webhook target host is not in VANTAGE_WEBHOOK_ALLOWED_HOSTS")
     _require_public_webhook_addresses(parsed.hostname, target_port)
 
 
@@ -260,7 +262,7 @@ def build_email_message(events: list[dict[str, Any]]) -> EmailMessage:
 
 def dispatch_email(events: list[dict[str, Any]]) -> dict[str, Any]:
     if not email_configured():
-        raise ValueError("Email adapter requires SMTP host, sender, and recipient configuration")
+        raise OperatorVisibleValueError("Email adapter requires SMTP host, sender, and recipient configuration")
     host = os.getenv(EMAIL_SMTP_HOST_ENV, "")
     port = int(os.getenv(EMAIL_SMTP_PORT_ENV, "587"))
     username = os.getenv(EMAIL_SMTP_USERNAME_ENV)

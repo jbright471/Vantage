@@ -15,7 +15,9 @@ class FakeResponse:
 
 
 def test_resolve_local_ollama_base_urls_prefers_env(monkeypatch) -> None:
-    monkeypatch.setenv("VANTAGE_LOCAL_OLLAMA_BASE_URLS", "http://host.docker.internal:11434, http://host.docker.internal:11435")
+    monkeypatch.setenv(
+        "VANTAGE_LOCAL_OLLAMA_BASE_URLS", "http://host.docker.internal:11434, http://host.docker.internal:11435"
+    )
 
     resolved = resolve_local_ollama_base_urls(["http://127.0.0.1:11434"])
 

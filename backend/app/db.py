@@ -32,7 +32,9 @@ def ensure_runtime_schema() -> None:
         routing_columns = {column["name"] for column in inspector.get_columns("routing_rules")}
         with engine.begin() as connection:
             if "allow_degraded" not in routing_columns:
-                connection.execute(text("ALTER TABLE routing_rules ADD COLUMN allow_degraded BOOLEAN NOT NULL DEFAULT 0"))
+                connection.execute(
+                    text("ALTER TABLE routing_rules ADD COLUMN allow_degraded BOOLEAN NOT NULL DEFAULT 0")
+                )
             if "allow_stale" not in routing_columns:
                 connection.execute(text("ALTER TABLE routing_rules ADD COLUMN allow_stale BOOLEAN NOT NULL DEFAULT 0"))
             if "allow_unreachable" not in routing_columns:

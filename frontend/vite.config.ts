@@ -1,3 +1,6 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import react from "@vitejs/plugin-react";
 import { loadEnv } from "vite";
 import { configDefaults, defineConfig } from "vitest/config";
@@ -8,7 +11,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
-    cacheDir: env.VANTAGE_VITE_CACHE_DIR || "/tmp/vantage-vite-cache",
+    cacheDir: env.VANTAGE_VITE_CACHE_DIR || join(tmpdir(), "vantage-vite-cache"),
     server: {
       proxy: {
         "/api": apiProxyTarget,

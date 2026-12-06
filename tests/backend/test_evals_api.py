@@ -59,9 +59,7 @@ def test_install_starter_eval_suite_is_idempotent() -> None:
     with SessionLocal() as session:
         matching_suites = session.scalars(select(EvalSuite)).all()
         matching_suites = [
-            suite
-            for suite in matching_suites
-            if suite.metadata_json.get("template_id") == "vantage-starter-smoke-v1"
+            suite for suite in matching_suites if suite.metadata_json.get("template_id") == "vantage-starter-smoke-v1"
         ]
 
     assert len(matching_suites) == 1
@@ -305,10 +303,7 @@ def test_export_and_import_eval_suite() -> None:
 def test_import_eval_suite_rejects_more_than_one_hundred_cases() -> None:
     payload = {
         "name": "Oversized import",
-        "cases": [
-            {"name": f"Case {index}", "prompt": "Return JSON."}
-            for index in range(101)
-        ],
+        "cases": [{"name": f"Case {index}", "prompt": "Return JSON."} for index in range(101)],
     }
 
     with TestClient(app) as client:
@@ -739,9 +734,7 @@ def test_create_eval_assisted_summary_uses_selected_model(monkeypatch) -> None:
             return None
 
         def json(self) -> dict:
-            return {
-                "response": "## Situation\nOne eval failure cluster needs review.\n\n## Limits\nAdvisory only."
-            }
+            return {"response": "## Situation\nOne eval failure cluster needs review.\n\n## Limits\nAdvisory only."}
 
     model_name = "assisted-summary-test-model:latest"
     monkeypatch.setattr("backend.app.services.evals.httpx.post", lambda *args, **kwargs: FakeResponse())
@@ -790,7 +783,9 @@ def test_llm_judge_eval_passes_with_strict_json(monkeypatch) -> None:
     monkeypatch.setattr("backend.app.services.evals.httpx.post", lambda *args, **kwargs: FakeResponse())
 
     with TestClient(app) as client:
-        suite_response = client.post("/api/evals/suites", json={"name": "LLM Judge Suite", "description": "Guarded judge"})
+        suite_response = client.post(
+            "/api/evals/suites", json={"name": "LLM Judge Suite", "description": "Guarded judge"}
+        )
         suite = suite_response.json()
         client.post(
             f"/api/evals/suites/{suite['suite_id']}/cases",
@@ -1376,3 +1371,30 @@ def test_clean_auto_execute_eval_schedule_resolves_existing_warning(monkeypatch)
     assert summary["runs_failed"] == 0
     assert warning is not None
     assert warning.status == "resolved"
+
+
+def test_queue_now_answers_404_for_an_unknown_schedule() -> None:
+    """The 404 branch had no test, which is how a fragile check survived.
+
+    The handler used to pick its status with
+    `message.startswith("Unknown eval schedule")`, so rewording the message
+    would have silently turned this into a 409. It now asks the error's type.
+    """
+    with TestClient(app) as client:
+        response = client.post("/api/evals/schedules/no-such-schedule/queue-now")
+
+    assert response.status_code == 404
+    assert "no-such-schedule" in response.json()["detail"]
+
+
+def test_queue_now_detail_stays_operator_readable() -> None:
+    """Routing these through describe_exception must not flatten the message.
+
+    Vantage wrote "Unknown eval schedule '<id>'" for the operator; it has to
+    survive, rather than becoming "ValueError. See the control-plane log".
+    """
+    with TestClient(app) as client:
+        detail = client.post("/api/evals/schedules/no-such-schedule/queue-now").json()["detail"]
+
+    assert detail == "Unknown eval schedule 'no-such-schedule'"
+    assert "See the control-plane log" not in detail

@@ -6,7 +6,6 @@ from backend.app.collectors.remote import RemoteAgentClient
 from backend.app.config import BootstrapConfig
 from backend.app.models import Node
 
-
 AGENT_AUTH_MODE_ENV = "VANTAGE_AGENT_AUTH_MODE"
 AGENT_KEY_ID_ENV = "VANTAGE_AGENT_KEY_ID"
 

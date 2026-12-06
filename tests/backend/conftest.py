@@ -3,7 +3,6 @@ import pytest
 
 from backend.app.security.resource_limits import clear_resource_limit_state
 
-
 CONTROL_PLANE_TEST_TOKEN = "control-plane-test-token-000000000000000000"
 SESSION_SIGNING_TEST_KEY = "session-signing-test-key-000000000000000000"
 
@@ -31,7 +30,7 @@ enabled = true
 [[nodes]]
 node_id = "remote-worker"
 display_name = "Remote Worker"
-base_url = "http://10.0.0.25:9110"
+base_url = "http://192.0.2.25:9110"
 role = "remote"
 enabled = true
         """.strip(),

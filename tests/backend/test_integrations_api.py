@@ -1,12 +1,11 @@
-import socket
 from datetime import UTC, datetime
+import socket
 
 from fastapi.testclient import TestClient
 
 from backend.app.db import SessionLocal
 from backend.app.main import app
 from backend.app.models import Run, WarningRecord
-
 
 EXTERNAL_TOKEN = "external-secret-token-0000000000000000"
 EXTERNAL_HEADERS = {"X-Vantage-Api-Key": EXTERNAL_TOKEN}
@@ -344,4 +343,6 @@ def test_integration_health_exposes_security_counters(monkeypatch) -> None:
 
     assert response.status_code == 200
     counters = response.json()["security_event_counters"]
-    assert any(counter["event_type"] == "agent_auth_failed" and counter["node_id"] == "remote-worker" for counter in counters)
+    assert any(
+        counter["event_type"] == "agent_auth_failed" and counter["node_id"] == "remote-worker" for counter in counters
+    )

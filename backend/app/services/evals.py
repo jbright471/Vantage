@@ -1,9 +1,9 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 import json
 import os
 import re
-from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -12,10 +12,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.config import BootstrapConfig
+from backend.app.errors import (
+    LocalEvalEndpointsExhausted,
+    NoEnabledEndpointsError,
+    ResponseTooLargeError,
+    describe_exception,
+)
 from backend.app.models import EvalCase, EvalSuite, ModelPlacement, Node, Run
 from backend.app.services.agent_transport import build_remote_agent_client
 from backend.app.services.endpoint_overrides import filter_enabled_local_ollama_endpoints
-
 
 EVAL_ASSISTED_SUMMARY_PROMPT = (
     "You are assisting a homelab operator reviewing Vantage eval telemetry. "
@@ -56,7 +61,7 @@ def _bounded_response_text(value: Any) -> str:
         maximum=1_000_000,
     )
     if len(response_text) > maximum:
-        raise RuntimeError("LLM response exceeded the configured size limit")
+        raise ResponseTooLargeError("LLM response exceeded the configured size limit")
     return response_text
 
 
@@ -247,7 +252,9 @@ def build_eval_assisted_summary_run(
         run.summary = f"Assisted eval summary failed for {model_name} on {node.node_id}"
         run.metadata_json = {
             **dict(run.metadata_json or {}),
-            "errors": [{"error": str(exc)}],
+            "errors": [
+                {"error": describe_exception(exc, context=f"assisted eval summary on {node.node_id}")},
+            ],
         }
         session.commit()
         return run
@@ -428,7 +435,9 @@ def _build_flaky_cases(cases: list[dict[str, Any]], *, min_rate: float) -> list[
         if eval_case["passed_count"] == 0 or eval_case["failed_count"] == 0:
             continue
         run_count = eval_case["run_count"]
-        flakiness_rate = round(min(eval_case["passed_count"], eval_case["failed_count"]) / run_count, 4) if run_count else 0.0
+        flakiness_rate = (
+            round(min(eval_case["passed_count"], eval_case["failed_count"]) / run_count, 4) if run_count else 0.0
+        )
         if flakiness_rate < min_rate:
             continue
         flaky.append(
@@ -481,24 +490,43 @@ def score_eval_response(
     if score_type == "exact_match":
         expected_text = str(score_config.get("expected_text", ""))
         passed = response_text.strip() == expected_text.strip()
-        return {"passed": passed, "score": 1.0 if passed else 0.0, "reason": "exact_match" if passed else "exact_mismatch"}
+        return {
+            "passed": passed,
+            "score": 1.0 if passed else 0.0,
+            "reason": "exact_match" if passed else "exact_mismatch",
+        }
     if score_type == "contains":
         expected_text = str(score_config.get("expected_text", ""))
         passed = expected_text in response_text
-        return {"passed": passed, "score": 1.0 if passed else 0.0, "reason": "contains_match" if passed else "contains_mismatch"}
+        return {
+            "passed": passed,
+            "score": 1.0 if passed else 0.0,
+            "reason": "contains_match" if passed else "contains_mismatch",
+        }
     if score_type == "regex":
         pattern = str(score_config.get("pattern", ""))
         try:
             passed = bool(re.search(pattern, response_text))
         except re.error as exc:
+            # Deliberately verbatim: re.error describes the pattern the operator
+            # typed, not the machine Vantage runs on.
             return {"passed": False, "score": 0.0, "reason": "invalid_regex", "error": str(exc)}
-        return {"passed": passed, "score": 1.0 if passed else 0.0, "reason": "regex_match" if passed else "regex_mismatch"}
+        return {
+            "passed": passed,
+            "score": 1.0 if passed else 0.0,
+            "reason": "regex_match" if passed else "regex_mismatch",
+        }
     if score_type == "numeric_threshold":
         return _score_numeric_threshold(response_text, score_config)
     if score_type == "json_schema":
         return _score_simple_json_schema(response_text, score_config)
     if score_type == "llm_judge":
-        return {"passed": False, "score": 0.0, "reason": "llm_judge_requires_execution_context", "score_type": score_type}
+        return {
+            "passed": False,
+            "score": 0.0,
+            "reason": "llm_judge_requires_execution_context",
+            "score_type": score_type,
+        }
     return {"passed": False, "score": 0.0, "reason": "unknown_score_type", "score_type": score_type}
 
 
@@ -553,7 +581,9 @@ def score_llm_judge_response(
         }
 
     pass_threshold = _bounded_float(score_config_json.get("pass_threshold", 0.7), default=0.7, minimum=0.0, maximum=1.0)
-    max_context_chars = int(_bounded_float(score_config_json.get("max_context_chars", 4000), default=4000, minimum=500, maximum=12000))
+    max_context_chars = int(
+        _bounded_float(score_config_json.get("max_context_chars", 4000), default=4000, minimum=500, maximum=12000)
+    )
     judge_node = session.get(Node, judge_node_id)
     if judge_node is None:
         return {"passed": False, "score": 0.0, "reason": "judge_node_not_found", "judge_node_id": judge_node_id}
@@ -596,9 +626,7 @@ def score_llm_judge_response(
                 },
                 timeout=90.0,
             )
-            judge_response_text = _bounded_response_text(
-                body.get("metadata_json", {}).get("response_text", "")
-            )
+            judge_response_text = _bounded_response_text(body.get("metadata_json", {}).get("response_text", ""))
         else:
             judge_response_text = _run_local_eval(
                 session,
@@ -611,7 +639,12 @@ def score_llm_judge_response(
                 config,
             )
     except Exception as exc:
-        return {"passed": False, "score": 0.0, "reason": "judge_execution_failed", "error": str(exc)}
+        return {
+            "passed": False,
+            "score": 0.0,
+            "reason": "judge_execution_failed",
+            "error": describe_exception(exc, context="local LLM judge execution"),
+        }
 
     parsed = parse_response_json(judge_response_text)
     if not isinstance(parsed, dict):
@@ -701,7 +734,7 @@ def _score_numeric_threshold(response_text: str, score_config: dict[str, Any]) -
 def _bounded_float(value: Any, *, default: float, minimum: float, maximum: float) -> float:
     try:
         number = float(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return default
     return max(minimum, min(maximum, number))
 
@@ -843,7 +876,12 @@ def execute_eval_run(
         session.commit()
         return run
     except Exception as exc:
-        _mark_eval_run_failed(run, metadata, str(exc), started_at=started_at)
+        _mark_eval_run_failed(
+            run,
+            metadata,
+            describe_exception(exc, context=f"eval run {run.run_id}"),
+            started_at=started_at,
+        )
         session.commit()
         return run
 
@@ -852,7 +890,7 @@ def _run_local_eval(session: Session, payload: dict[str, Any], config: Bootstrap
     errors: list[dict[str, str]] = []
     base_urls = filter_enabled_local_ollama_endpoints(session, config.local_ollama_base_urls)
     if not base_urls:
-        raise RuntimeError("No enabled local Ollama endpoints are available for eval execution")
+        raise NoEnabledEndpointsError("No enabled local Ollama endpoints are available for eval execution")
 
     for base_url in base_urls:
         try:
@@ -860,8 +898,13 @@ def _run_local_eval(session: Session, payload: dict[str, Any], config: Bootstrap
             response.raise_for_status()
             return _bounded_response_text(response.json().get("response", ""))
         except Exception as exc:
-            errors.append({"base_url": base_url, "error": str(exc)})
-    raise RuntimeError(f"Local Ollama eval failed on all configured endpoints: {errors}")
+            errors.append(
+                {
+                    "base_url": base_url,
+                    "error": describe_exception(exc, context=f"local Ollama eval against {base_url}"),
+                }
+            )
+    raise LocalEvalEndpointsExhausted(f"Local Ollama eval failed on all configured endpoints: {errors}")
 
 
 def _summarize_eval_run(run: Run, score: dict[str, Any]) -> str:

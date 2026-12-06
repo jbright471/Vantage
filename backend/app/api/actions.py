@@ -6,6 +6,7 @@ from sqlalchemy import delete, select
 
 from backend.app.config import DEFAULT_BOOTSTRAP_CONFIG_PATH, load_bootstrap_config
 from backend.app.db import SessionLocal
+from backend.app.errors import describe_exception
 from backend.app.models import AppSetting, Node, RoutingRuleNode, Run
 from backend.app.services.actions import (
     submit_refresh_node_action,
@@ -125,7 +126,9 @@ async def refresh_node(node_id: str) -> dict:
         run.metadata_json = {
             **metadata_json,
             "verified": False,
-            "errors": [{"error": str(exc)}],
+            "errors": [
+                {"error": describe_exception(exc, context=f"refresh of node {node_id}")},
+            ],
         }
 
     with SessionLocal() as session:
@@ -169,9 +172,7 @@ def set_node_enabled(node_id: str, payload: NodeEnabledRequest) -> dict:
             node.enabled = payload.enabled
             _set_node_enabled_override(session, node_id, payload.enabled)
             if not payload.enabled:
-                route_nodes = session.scalars(
-                    select(RoutingRuleNode).where(RoutingRuleNode.node_id == node_id)
-                ).all()
+                route_nodes = session.scalars(select(RoutingRuleNode).where(RoutingRuleNode.node_id == node_id)).all()
                 removed_from_rules = sorted({route_node.rule_id for route_node in route_nodes})
                 session.execute(delete(RoutingRuleNode).where(RoutingRuleNode.node_id == node_id))
 
@@ -190,7 +191,8 @@ def set_node_enabled(node_id: str, payload: NodeEnabledRequest) -> dict:
             node_id=action_payload["node_id"],
             action_type=action_payload["action_type"],
             status="success",
-            summary=action_payload["summary"] + (" applied" if previous_enabled != payload.enabled else " already current"),
+            summary=action_payload["summary"]
+            + (" applied" if previous_enabled != payload.enabled else " already current"),
             started_at=action_payload["started_at"],
             ended_at=ended_at,
             duration_ms=int((ended_at - started_at).total_seconds() * 1000),
@@ -225,7 +227,9 @@ def set_local_ollama_endpoint(node_id: str, payload: LocalOllamaEndpointRequest)
         if node is None:
             raise HTTPException(status_code=404, detail=f"Unknown node '{node_id}'")
         if node.role == "remote":
-            raise HTTPException(status_code=400, detail="Remote node Ollama endpoints must be managed by the remote agent")
+            raise HTTPException(
+                status_code=400, detail="Remote node Ollama endpoints must be managed by the remote agent"
+            )
 
         enabled_urls = filter_enabled_local_ollama_endpoints(session, config.local_ollama_base_urls)
         if payload.disabled and endpoint_url in enabled_urls and len(enabled_urls) <= 1:

@@ -1,5 +1,5 @@
-from datetime import UTC, datetime
 from collections.abc import Sequence
+from datetime import UTC, datetime
 import os
 
 from sqlalchemy.orm import Session
@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from backend.app.models import AppSetting
 
 LOCAL_OLLAMA_ENDPOINT_OVERRIDES_KEY = "local_ollama_endpoint_overrides"
-DEFAULT_LOCAL_OLLAMA_BASE_URLS = ("http://127.0.0.1:11400",)
+DEFAULT_LOCAL_OLLAMA_BASE_URLS = ("http://127.0.0.1:11434",)
 LOCAL_OLLAMA_BASE_URLS_ENV = "VANTAGE_LOCAL_OLLAMA_BASE_URLS"
 
 

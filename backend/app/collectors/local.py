@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 
 import httpx
 
+from backend.app.errors import describe_exception
 from backend.app.services.endpoint_overrides import resolve_local_ollama_base_urls
 
 
@@ -45,7 +46,12 @@ def collect_local_snapshot(
             response.raise_for_status()
             model_groups.append(_parse_ollama_tags_payload(response.json()))
         except httpx.HTTPError as exc:
-            errors.append({"base_url": base_url, "error": str(exc)})
+            errors.append(
+                {
+                    "base_url": base_url,
+                    "error": describe_exception(exc, context=f"local Ollama poll of {base_url}"),
+                }
+            )
 
     ollama_status = "ok" if errors == [] else "error"
     return {

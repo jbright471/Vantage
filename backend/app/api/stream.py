@@ -5,8 +5,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 
 from backend.app.db import SessionLocal
-from backend.app.services.events import EventBroker
-from backend.app.services.events import serialize_sse
+from backend.app.services.events import EventBroker, serialize_sse
 from backend.app.services.runtime import background_polling_enabled
 from backend.app.services.state import build_full_state
 
@@ -29,7 +28,7 @@ async def stream(request: Request) -> StreamingResponse:
                 try:
                     if await asyncio.wait_for(request.is_disconnected(), timeout=15):
                         break
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     yield serialize_sse({"event": "heartbeat", "data": {}})
             return
 

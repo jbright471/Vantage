@@ -3,7 +3,6 @@ from fastapi.testclient import TestClient
 from agent.app import collectors
 from agent.app.main import app
 
-
 CONTRACT_TEST_TOKEN = "contract-test-token-00000000000000000000"
 
 

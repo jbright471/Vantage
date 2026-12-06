@@ -1,14 +1,13 @@
 from __future__ import annotations
 
+from collections import deque
+from collections.abc import Iterator
+from dataclasses import dataclass
 import os
 import threading
 import time
-from collections import deque
-from dataclasses import dataclass
-from typing import Iterator
 
 from fastapi import HTTPException, Request
-
 
 _state_lock = threading.Lock()
 _request_windows: dict[str, deque[float]] = {}
@@ -79,7 +78,11 @@ def require_agent_operation_capacity(request: Request) -> Iterator[None]:
     source = request.client.host if request.client else "unknown"
     result = acquire_agent_operation(source)
     if result.lease is None:
-        detail = "Agent LLM request rate limit exceeded" if result.reason == "rate" else "Agent LLM concurrency limit reached"
+        detail = (
+            "Agent LLM request rate limit exceeded"
+            if result.reason == "rate"
+            else "Agent LLM concurrency limit reached"
+        )
         raise HTTPException(
             status_code=429,
             detail=detail,

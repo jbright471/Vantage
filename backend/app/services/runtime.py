@@ -11,8 +11,10 @@ from backend.app.collectors.local import collect_local_snapshot
 from backend.app.collectors.remote import AgentAuthenticationError, RemoteAgentClient
 from backend.app.config import BootstrapConfig
 from backend.app.db import SessionLocal
+from backend.app.errors import describe_exception
 from backend.app.models import ModelPlacement, Node, NodeSnapshot, Run, WarningRecord
 from backend.app.services.agent_transport import build_remote_agent_client
+from backend.app.services.demo import collect_demo_snapshot, demo_mode_enabled
 from backend.app.services.endpoint_overrides import filter_enabled_local_ollama_endpoints
 from backend.app.services.events import EventBroker
 from backend.app.services.polling import classify_health, extract_model_placements, normalize_snapshot
@@ -58,7 +60,7 @@ def build_agent_auth_warning(node_id: str, error: Exception) -> dict:
         "status": "active",
         "summary": f"Remote agent authentication failed for {node_id}",
         "metadata_json": {
-            "error": str(error),
+            "error": describe_exception(error, context=f"remote agent authentication for {node_id}"),
             "category": "security",
             "recommended_action": "Verify the configured agent token, auth mode, key id, and token rotation state.",
         },
@@ -97,6 +99,13 @@ async def collect_remote_snapshot(node: Node, client: RemoteAgentClient) -> dict
     if isinstance(runs_payload, Exception):
         errors.append({"source": "runs", "error": str(runs_payload)})
 
+    # This status governs whether the control plane trusts the model list well
+    # enough to record placements from it, so it has to describe the model data
+    # rather than every collector. A failed GPU or runs fetch still appears in
+    # `errors` and still marks the node degraded; it no longer erases what the
+    # worker told us it is serving.
+    models_trustworthy = not isinstance(models_payload, Exception) and not isinstance(health_payload, Exception)
+
     return {
         "node_id": node.node_id,
         "captured_at": captured_at,
@@ -104,7 +113,7 @@ async def collect_remote_snapshot(node: Node, client: RemoteAgentClient) -> dict
         "cpu_json": {},
         "memory_json": {},
         "ollama_json": {
-            "status": "error" if errors else "ok",
+            "status": "ok" if models_trustworthy else "error",
             "base_urls": [node.base_url],
             "models": [] if isinstance(models_payload, Exception) else _serialize_remote_models(models_payload),
             "errors": errors,
@@ -114,6 +123,12 @@ async def collect_remote_snapshot(node: Node, client: RemoteAgentClient) -> dict
 
 
 async def collect_snapshot_for_node(node: Node, config: BootstrapConfig) -> dict:
+    # Demo mode swaps the observation, not the pipeline. Without this the poll
+    # loop would reach for endpoints that are not there, overwrite the seeded
+    # fleet with connection errors, and hand a newcomer a dashboard full of
+    # false alarms on their first run.
+    if demo_mode_enabled():
+        return collect_demo_snapshot(node)
     if node.role == "remote":
         return await collect_remote_snapshot(node, build_remote_agent_client(node, config))
     with SessionLocal() as session:
@@ -352,7 +367,7 @@ async def poll_forever(
 
         try:
             await asyncio.wait_for(stop_event.wait(), timeout=config.poll_interval_seconds)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             continue
 
 

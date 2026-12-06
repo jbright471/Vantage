@@ -6,21 +6,42 @@ Use this guide when preparing README images, GitHub release media, or a public d
 
 Run Vantage with seeded synthetic data:
 
-```powershell
-Copy-Item .env.example .env
-.\scripts\rotate-agent-token.ps1 -EnvFile .env -Apply
-.\scripts\rotate-control-plane-secrets.ps1 -EnvFile .env -Apply
-(Get-Content .env) -replace '^VANTAGE_DEMO_MODE=.*', "VANTAGE_DEMO_MODE=1" | Set-Content .env
-Add-Content .env "VANTAGE_ENABLE_BACKGROUND_POLLING=0"
+```bash
+cp .env.example .env  # PowerShell: Copy-Item .env.example .env
+python scripts/rotate_agent_token.py --env-file .env --apply
+python scripts/rotate_control_plane_secrets.py --env-file .env --apply
+echo "VANTAGE_DEMO_MODE=1" >> .env  # PowerShell: Add-Content .env "VANTAGE_DEMO_MODE=1"
 docker compose up --build -d
 ```
 
+Leave background polling on. It used to have to be disabled for captures,
+because the poll loop overwrote the seeded fleet with connection errors.
+Demo mode now supplies its own telemetry, so the fleet stays healthy and the
+numbers keep moving while you capture.
+
 Copy the operator token to the clipboard without showing it in the recording, then sign in. This avoids exposing real node names, private IP addresses, model paths, local filesystem details, or credentials.
+
+## Capturing
+
+`dashboard-overview.png` and `operator-guide-drawer.png` are generated, not
+hand-taken:
+
+```powershell
+cd frontend
+$env:VANTAGE_CONTROL_PLANE_TOKEN = "<the demo instance token>"
+npm run screenshots
+```
+
+It signs in, waits for a poll cycle to land, and writes 1264x720 PNGs into
+`docs/screenshots/`. Before saving it reads the rendered page and refuses to
+write if it finds a private-range address, a Windows user path, or a raw OS
+error, so a capture taken against a real fleet by mistake fails instead of
+being published. The rest of the list below is still manual.
 
 ## Capture List
 
 - Dashboard overview with attention ribbon, telemetry strip, and onboarding checklist.
-- Nodes surface showing one healthy and one degraded demo node.
+- Nodes surface showing both demo nodes healthy and live.
 - Runs drawer showing full JSON metadata and complete Run ID.
 - Models surface showing replicated model placement.
 - Routing surface showing dry-run simulation and strict confirmation.
