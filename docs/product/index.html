@@ -227,36 +227,36 @@
             control of your homelab to a cloud service.
           </p>
           <div class="cta-row">
-            <a class="button primary" href="../../README.md">Read the README</a>
-            <a class="button" href="../../GETTING_STARTED.md">Start with demo mode</a>
+            <a class="button primary" href="https://github.com/jbright471/Vantage">View on GitHub</a>
+            <a class="button" href="https://github.com/jbright471/Vantage/blob/master/docs/GETTING_STARTED.md">Start with demo mode</a>
           </div>
         </div>
 
         <div class="console-card" aria-label="Vantage dashboard preview">
           <div class="console-top">
             <strong>Local AI Command Center</strong>
-            <span>CONTROL_PLANE / LIVE</span>
+            <span>DEMO FLEET / LIVE</span>
           </div>
           <div class="console-grid">
             <article class="tile">
               <span class="chip">Live</span>
-              <strong>3</strong>
+              <strong>2</strong>
               <p>Tracked nodes with freshness separated from health.</p>
             </article>
             <article class="tile">
-              <span class="chip warning">Attention</span>
-              <strong>1</strong>
+              <span class="chip">Attention</span>
+              <strong>0</strong>
               <p>Warnings, degraded nodes, failed runs, and pending actions.</p>
             </article>
             <article class="tile">
               <span class="chip">Models</span>
-              <strong>12</strong>
+              <strong>2</strong>
               <p>Merged inventory with digest-aware placement tracking.</p>
             </article>
             <article class="tile">
-              <span class="chip">Evals</span>
-              <strong>92%</strong>
-              <p>Score history, routing confidence, and failure clustering.</p>
+              <span class="chip">Runs</span>
+              <strong>3</strong>
+              <p>Every action recorded, exportable, and signable.</p>
             </article>
           </div>
         </div>
@@ -284,9 +284,25 @@
       <section class="section">
         <p class="eyebrow">Try it</p>
         <h2>Run the public-safe demo.</h2>
-        <pre class="terminal"><code>Copy-Item .env.example .env
-(Get-Content .env) -replace '^VANTAGE_DEMO_MODE=.*', 'VANTAGE_DEMO_MODE=1' | Set-Content .env
+        <p class="eyebrow">macOS / Linux</p>
+        <pre class="terminal"><code>cp .env.example .env
+echo "VANTAGE_DEMO_MODE=1" &gt;&gt; .env
+echo "VANTAGE_CONTROL_PLANE_TOKEN=$(python -c 'import secrets;print(secrets.token_urlsafe(36))')" &gt;&gt; .env
+echo "VANTAGE_SESSION_SIGNING_KEY=$(python -c 'import secrets;print(secrets.token_urlsafe(36))')" &gt;&gt; .env
 docker compose up --build -d</code></pre>
+
+        <p class="eyebrow">Windows PowerShell</p>
+        <pre class="terminal"><code>Copy-Item .env.example .env
+Add-Content .env "VANTAGE_DEMO_MODE=1"
+Add-Content .env "VANTAGE_CONTROL_PLANE_TOKEN=$(python -c 'import secrets;print(secrets.token_urlsafe(36))')"
+Add-Content .env "VANTAGE_SESSION_SIGNING_KEY=$(python -c 'import secrets;print(secrets.token_urlsafe(36))')"
+docker compose up --build -d</code></pre>
+
+        <p class="hero-copy">
+          Open <code>http://127.0.0.1:5173</code> and sign in with the
+          <code>VANTAGE_CONTROL_PLANE_TOKEN</code> value from your <code>.env</code>. Both secrets are required: the
+          control plane refuses to serve the console until they are set.
+        </p>
       </section>
 
       <footer>

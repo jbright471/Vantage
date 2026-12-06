@@ -175,7 +175,7 @@ systemctl restart vantage-agent
 
 echo "Vantage agent installed."
 echo "Check status with: systemctl status vantage-agent --no-pager"
-echo "From the control-plane host, allow TCP ${AGENT_PORT} only from the Vantage control plane and verify with scripts/check-setup.ps1."
+echo "From the control-plane host, allow TCP ${AGENT_PORT} only from the Vantage control plane and verify with scripts/check_setup.py."
 if [[ ${#configured_control_plane_cidrs[@]} -gt 0 ]]; then
   echo "The systemd network policy restricts the agent to loopback and: ${CONTROL_PLANE_CIDRS}."
 fi

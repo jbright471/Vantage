@@ -28,6 +28,9 @@ DEFAULT_SESSION_MAX_AGE_SECONDS = 8 * 60 * 60
 MINIMUM_SECRET_LENGTH = 32
 LOGIN_WINDOW_SECONDS = 5 * 60
 LOGIN_MAX_FAILURES = 5
+# Ceiling on distinct client addresses tracked at once. Generous for the single
+# operator this is built for, small enough that a spray cannot exhaust memory.
+LOGIN_TRACKED_SOURCES_MAX = 4096
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 PUBLIC_API_PATHS = {
     "/api/health",
@@ -206,12 +209,51 @@ def login_source(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+def _trim(failures: deque[float], current_time: float) -> None:
+    """Drop failures that have aged out of the window. Caller holds the lock."""
+    while failures and current_time - failures[0] > LOGIN_WINDOW_SECONDS:
+        failures.popleft()
+
+
+def _evict_stale_sources(current_time: float) -> None:
+    """Keep the failure table bounded. Caller holds the lock.
+
+    The table is keyed by client address, so without this a spray from many
+    addresses grows it until the process runs out of memory -- and the control
+    plane is a single process with no shared store to fall back on.
+
+    Expired entries go first. If that is not enough, the entries evicted are
+    the ones whose most recent failure is oldest: a source still attacking has
+    fresh timestamps and keeps its block, while what is dropped was within
+    seconds of expiring anyway. Evicting the newest instead would let an
+    attacker clear their own rate limit by spraying from other addresses.
+    """
+    for source, failures in list(_login_failures.items()):
+        _trim(failures, current_time)
+        if not failures:
+            del _login_failures[source]
+
+    overflow = len(_login_failures) - LOGIN_TRACKED_SOURCES_MAX
+    if overflow <= 0:
+        return
+    by_staleness = sorted(_login_failures.items(), key=lambda item: item[1][-1])
+    for source, _ in by_staleness[:overflow]:
+        del _login_failures[source]
+
+
 def login_rate_limited(source: str, now: float | None = None) -> bool:
     current_time = time.monotonic() if now is None else now
     with _login_lock:
-        failures = _login_failures.setdefault(source, deque())
-        while failures and current_time - failures[0] > LOGIN_WINDOW_SECONDS:
-            failures.popleft()
+        # Deliberately not setdefault: this runs on every login attempt, and
+        # creating an entry here would let unauthenticated requests grow the
+        # table without a single failure.
+        failures = _login_failures.get(source)
+        if failures is None:
+            return False
+        _trim(failures, current_time)
+        if not failures:
+            del _login_failures[source]
+            return False
         return len(failures) >= LOGIN_MAX_FAILURES
 
 
@@ -219,8 +261,16 @@ def record_login_failure(source: str, now: float | None = None) -> None:
     current_time = time.monotonic() if now is None else now
     with _login_lock:
         _login_failures.setdefault(source, deque()).append(current_time)
+        if len(_login_failures) > LOGIN_TRACKED_SOURCES_MAX:
+            _evict_stale_sources(current_time)
 
 
 def clear_login_failures(source: str) -> None:
     with _login_lock:
         _login_failures.pop(source, None)
+
+
+def tracked_login_sources() -> int:
+    """How many client addresses currently hold failures. For tests and tests only."""
+    with _login_lock:
+        return len(_login_failures)

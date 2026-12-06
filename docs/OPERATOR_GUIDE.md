@@ -63,7 +63,7 @@ If a remote node starts returning unauthorized responses, confirm that both the 
 
 For stronger node-to-node trust, set `VANTAGE_AGENT_AUTH_MODE=hmac` in the backend and agent environments. HMAC mode signs each request, checks timestamp freshness, and rejects replayed nonces. Use `VANTAGE_AGENT_ALLOWED_ACTIONS` to keep the agent least-privilege; the default allows read telemetry, capability checks, and eval attempts only.
 
-Use `scripts/rotate-agent-token.ps1` when rotating `VANTAGE_AGENT_SHARED_TOKEN`. Rotation is a coordinated workflow: update the control-plane env, update every agent env, restart both sides, and verify `/health`.
+Use `python scripts/rotate_agent_token.py` when rotating `VANTAGE_AGENT_SHARED_TOKEN`. Rotation is a coordinated workflow: update the control-plane env, update every agent env, restart both sides, and verify `/health`.
 
 ### Operator Authentication
 
@@ -75,7 +75,7 @@ The web control plane is a single-operator application. It requires two independ
 Generate both without printing them:
 
 ```powershell
-.\scripts\rotate-control-plane-secrets.ps1 -EnvFile .env -Apply
+python scripts/rotate_control_plane_secrets.py --env-file .env --apply
 ```
 
 After opening the UI, provide the operator token at the login screen. The browser receives an HttpOnly, SameSite session cookie; state-changing requests also require the session-bound CSRF token. Bearer-token scripts do not use cookie authentication or CSRF.
@@ -105,10 +105,10 @@ Production deployments use `docker-compose.prod.yml`, `.env.production`, and the
 | `.env.example` | Development environment template with no real secrets. |
 | `.env.production.example` | Production environment template with no real secrets. |
 | `config/vantage.bootstrap.example.toml` | Public-safe node registry sample for releases and other operators. |
-| `scripts/check-setup.ps1` | Preflight check for Docker, Compose config, independent secrets, auth mode, optional audit signing key, optional SQLite path, backend readiness, and remote-agent reachability. Reads `.env` by default or `-EnvFile <path>`. |
-| `scripts/build-release.ps1` | Creates a shareable release zip and `SHA256SUMS.txt`. |
-| `scripts/rotate-agent-token.ps1` | Generates a new high-entropy agent token and optionally updates an env file. |
-| `scripts/rotate-control-plane-secrets.ps1` | Generates independent operator and session-signing secrets without printing them by default; `-IncludeAuditSigningKey` also initializes signed audit exports. |
+| `python scripts/check_setup.py` | Preflight check for Docker, Compose config, independent secrets, auth mode, optional audit signing key, optional SQLite path, backend readiness, and remote-agent reachability. Reads `.env` by default or `--env-file <path>`. |
+| `python scripts/build_release.py` | Creates a shareable release zip and `SHA256SUMS.txt`. |
+| `python scripts/rotate_agent_token.py` | Generates a new high-entropy agent token and optionally updates an env file. |
+| `python scripts/rotate_control_plane_secrets.py` | Generates independent operator and session-signing secrets without printing them by default; `--include-audit-signing-key` also initializes signed audit exports. |
 | `scripts/verify-audit-bundle.py` | Verifies signed audit bundle payload digests and HMAC signatures. |
 
 Production Compose requires `VANTAGE_AGENT_SHARED_TOKEN`, `VANTAGE_CONTROL_PLANE_TOKEN`, and `VANTAGE_SESSION_SIGNING_KEY` to be supplied externally. Keep those values in `.env.production`, Portainer secrets, or a managed secret store. Do not paste real tokens into Compose YAML, screenshots, tickets, or documentation.
@@ -128,7 +128,7 @@ Demo mode seeds:
 - Demo routing policies for interactive and batch lanes.
 - A warning record showing degraded-node handling.
 
-Keep demo mode disabled for production unless you are intentionally running a public demo instance. For a frozen screenshot environment, combine demo mode with `VANTAGE_ENABLE_BACKGROUND_POLLING=0`.
+Keep demo mode disabled for production unless you are intentionally running a public demo instance. Leave polling on while demoing: demo mode replaces what the collector observes, not the pipeline that observes it, so freshness and health stay truthful on screen.
 
 ## Navigating the UI
 
@@ -437,7 +437,7 @@ Safe operating rule: never promote a node that is stale, unreachable, missing th
 1. Copy the Vantage release bundle or checkout to the remote Linux model host. Vantage does not discover or scan the LAN.
 2. Run the setup wizard's `Linux agent install` command. The installer prompts for the shared token securely, defaults to HMAC, and installs only the `read`, `capability_check`, and `eval_attempt` action classes.
 3. Restrict worker TCP port `9110` to the control-plane IP or trusted VPN interface. Do not expose it to the internet; HMAC does not encrypt HTTP payloads.
-4. Run `scripts/check-setup.ps1 -RemoteAgentUrl http://<remote-agent-ip>:9110` from the control-plane checkout and require the authenticated health check to pass.
+4. Run `python scripts/check_setup.py --remote-agent-url http://<remote-agent-ip>:9110` from the control-plane checkout and require the authenticated health check to pass.
 5. Add a new `[[nodes]]` entry to `config/vantage.bootstrap.toml`.
 
 Example:
@@ -471,19 +471,15 @@ If the node appears but remains stale or unreachable, check network reachability
 ### Run a Production Setup Check
 
 1. Set independent values for `VANTAGE_AGENT_SHARED_TOKEN`, `VANTAGE_CONTROL_PLANE_TOKEN`, and `VANTAGE_SESSION_SIGNING_KEY` in the current shell or `.env.production`.
-2. Run `scripts/check-setup.ps1`.
-3. Pass `-RemoteAgentUrl http://<remote-agent-ip>:9110` when you want the checker to verify a worker agent.
-4. Pass `-SqlitePath <path-to-vantage.sqlite3>` when you use a host-mounted SQLite path instead of the default Docker volume.
+2. Run `python scripts/check_setup.py`.
+3. Pass `--remote-agent-url http://<remote-agent-ip>:9110` when you want the checker to verify a worker agent.
+4. Pass `--sqlite-path <path-to-vantage.sqlite3>` when you use a host-mounted SQLite path instead of the default Docker volume.
 5. Treat failures as deployment blockers. Warnings are usually optional checks, such as a remote agent URL not being supplied.
 
 Example:
 
 ```powershell
-.\scripts\check-setup.ps1 `
-  -EnvFile .env.production `
-  -ComposeFile docker-compose.prod.yml `
-  -RemoteAgentUrl http://<remote-agent-ip>:9110 `
-  -ControlPlaneUrl http://<control-plane-host>:5173
+python scripts/check_setup.py --env-file .env.production --compose-file docker-compose.prod.yml --remote-agent-url http://<remote-agent-ip>:9110 --control-plane-url http://<control-plane-host>:5173
 ```
 
 ### Back Up SQLite Before Updating
@@ -542,7 +538,7 @@ python scripts/verify-audit-bundle.py <path-to-bundle.json>
 ### Build a Release Bundle
 
 1. Confirm backend tests, frontend tests, and frontend build pass.
-2. Run `scripts/build-release.ps1 -Version <version>`.
+2. Run `python scripts/build_release.py --version <version>`.
 3. Inspect `dist/releases/vantage-<version>.zip`.
 4. Confirm the generated bundle contains public-safe config and does not include `.env`, `.env.production`, SQLite databases, node modules, or local logs.
 5. Share the zip with `SHA256SUMS.txt` so operators can verify the artifact.

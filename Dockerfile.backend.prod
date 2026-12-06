@@ -10,6 +10,8 @@ COPY migrations ./migrations
 COPY backend ./backend
 COPY agent ./agent
 COPY config ./config
+# Served by /api/docs/operator-guide.md for the in-app guide drawer.
+COPY docs/OPERATOR_GUIDE.md ./docs/OPERATOR_GUIDE.md
 
 # Pip and its vendored build dependencies are not needed at runtime.
 # Refresh security fixes that can land after the pinned base image was built.

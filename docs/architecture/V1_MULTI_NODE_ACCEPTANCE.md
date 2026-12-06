@@ -36,14 +36,14 @@ Quarantine changes Vantage's configured use of the node. It does not stop a host
 - [x] The generated agent env defaults to HMAC and the v1 action allowlist.
 - [x] The systemd service runs as a dedicated user with a read-only system boundary and no capabilities.
 - [x] The setup wizard generates matching node identity, agent, firewall, and TOML registration guidance.
-- [x] `scripts/check-setup.ps1` verifies an HMAC-protected `/health` endpoint.
+- [x] `python scripts/check_setup.py` verifies an HMAC-protected `/health` endpoint.
 - [x] Polling and every interactive/scheduled remote model path use the same HMAC-aware transport.
 - [x] Automated tests exercise an actual FastAPI agent contract through signed GET and POST requests.
 - [ ] Complete one clean install on a separate Linux host and retain redacted evidence of health, model inventory, one capability check, and the starter eval suite.
 - [ ] Verify the worker firewall permits TCP `9110` from the control-plane address and denies an unrelated LAN address.
 - [x] Verify agent restart and control-plane restart both recover without re-registration.
 
-## Bastet upgrade acceptance (2026-07-25)
+## Authorized worker upgrade acceptance (2026-07-25)
 
 An explicitly authorized existing Pop!_OS worker was upgraded from the legacy Vantage agent rather than treated as a clean-install substitute.
 

@@ -85,7 +85,7 @@ function buildOllamaEnv(endpointList: string): string {
     .map((endpoint) => endpoint.trim())
     .filter(Boolean)
     .join(",");
-  return `VANTAGE_LOCAL_OLLAMA_BASE_URLS=${normalized || "http://host.docker.internal:11400"}`;
+  return `VANTAGE_LOCAL_OLLAMA_BASE_URLS=${normalized || "http://host.docker.internal:11434"}`;
 }
 
 function SetupCodeBlock({ label, value }: { label: string; value: string }) {
@@ -124,7 +124,7 @@ export function SetupWizardDrawer({
   const [nodeName, setNodeName] = useState("gpu-worker-a");
   const [nodeUrl, setNodeUrl] = useState("http://worker.example.invalid:9110");
   const [nodeRole, setNodeRole] = useState("remote");
-  const [ollamaEndpoints, setOllamaEndpoints] = useState("http://host.docker.internal:11400");
+  const [ollamaEndpoints, setOllamaEndpoints] = useState("http://host.docker.internal:11434");
 
   if (!isOpen) {
     return null;

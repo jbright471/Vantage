@@ -10,14 +10,14 @@ Requirements:
 
 - Docker Desktop with WSL2 enabled on Windows
 - Git
-- Existing local router/Ollama-compatible endpoints if you want live model inventory. On Jedi, use `http://127.0.0.1:11400`.
+- Existing local Ollama-compatible endpoints if you want live model inventory. The default is Ollama's own `http://127.0.0.1:11434`; set `VANTAGE_LOCAL_OLLAMA_BASE_URLS` if a router fronts your endpoints on another port, such as `http://127.0.0.1:11400`.
 
 Create a local secret file with independent agent, operator, and session secrets:
 
-```powershell
-Copy-Item .env.example .env
-.\scripts\rotate-agent-token.ps1 -EnvFile .env -Apply
-.\scripts\rotate-control-plane-secrets.ps1 -EnvFile .env -Apply -IncludeAuditSigningKey
+```bash
+cp .env.example .env  # PowerShell: Copy-Item .env.example .env
+python scripts/rotate_agent_token.py --env-file .env --apply
+python scripts/rotate_control_plane_secrets.py --env-file .env --apply --include-audit-signing-key
 ```
 
 Start the stack:
@@ -54,22 +54,22 @@ docker compose down
 
 The current `docker-compose.yml` is development-oriented. It mounts local source directories into containers so FastAPI reload and Vite HMR stay fast.
 
-Use [docker-compose.prod.yml](./docker-compose.prod.yml) for a production-style deployment through Portainer or another Compose host. It builds immutable backend and frontend images, persists SQLite to a named volume, runs Alembic migrations before the backend starts, serves the frontend through Nginx, and wires container health checks.
+Use [docker-compose.prod.yml](../docker-compose.prod.yml) for a production-style deployment through Portainer or another Compose host. It builds immutable backend and frontend images, persists SQLite to a named volume, runs Alembic migrations before the backend starts, serves the frontend through Nginx, and wires container health checks.
 
 Production Compose publishes only the frontend on `VANTAGE_BIND_ADDRESS` (default `127.0.0.1`). The backend is reachable only through the internal Compose network and the frontend `/api` proxy. For trusted remote access, bind to a specific LAN/VPN interface and enforce host firewall rules; use `0.0.0.0` only when the host network policy already limits access.
 
 Before starting production Compose, create an ignored environment file and generate all required secrets:
 
-```powershell
-Copy-Item .env.production.example .env.production
-.\scripts\rotate-agent-token.ps1 -EnvFile .env.production -Apply
-.\scripts\rotate-control-plane-secrets.ps1 -EnvFile .env.production -Apply -IncludeAuditSigningKey
+```bash
+cp .env.production.example .env.production  # PowerShell: Copy-Item .env.production.example .env.production
+python scripts/rotate_agent_token.py --env-file .env.production --apply
+python scripts/rotate_control_plane_secrets.py --env-file .env.production --apply --include-audit-signing-key
 docker compose -f docker-compose.prod.yml --env-file .env.production up --build -d
 ```
 
 The audit-signing option enables signed bundles during initial setup. Preserve that generated key so older bundles remain verifiable; omit the option during routine operator/session credential rotation unless you intentionally want to rotate the audit trust root.
 
-If you keep production values in a file, copy [.env.production.example](./.env.production.example) to `.env.production`, fill in real values, and run:
+If you keep production values in a file, copy [.env.production.example](../.env.production.example) to `.env.production`, fill in real values, and run:
 
 ```powershell
 docker compose -f docker-compose.prod.yml --env-file .env.production up --build -d
@@ -92,6 +92,32 @@ Production posture:
 - keep `VANTAGE_BIND_ADDRESS=127.0.0.1`, or select a specific trusted LAN/VPN interface
 - keep the backend on the internal Compose network and use the frontend `/api` proxy
 - use `/api/health/ready` as the backend deployment gate
+
+## Run One Backend Worker
+
+The backend is built to run as a single process, and the shipped image starts
+it that way. Several limits are held in process memory with no shared store
+behind them, so running more than one worker silently multiplies them instead
+of distributing them:
+
+| What | Where it lives | What N workers does |
+| --- | --- | --- |
+| Login failure count per client address | `backend/app/security/control_plane.py` | A client gets N times the failed logins before being blocked |
+| LLM requests per minute (`VANTAGE_LLM_REQUESTS_PER_MINUTE`) | `backend/app/security/resource_limits.py` | N times the configured rate reaches your models |
+| LLM concurrency lease (`VANTAGE_LLM_MAX_CONCURRENCY`) | `backend/app/security/resource_limits.py` | N times the configured concurrency |
+
+Nothing fails loudly when this happens — the limits simply stop meaning what
+the setting says, which is the kind of quiet divergence Vantage exists to make
+visible. Do not add `--workers` or a process manager in front of the backend,
+and do not scale the `backend` service to more than one replica.
+
+The remote agent's nonce replay cache (`agent/app/auth.py`) has the same
+property on each worker host. One agent process per node is the supported
+layout.
+
+Horizontal scaling would need these moved to a shared store. That is not in v1,
+and for a single operator watching a handful of machines it is not the
+bottleneck — the poll loop and SQLite are.
 
 ## Portainer Deployment Sketch
 
@@ -118,14 +144,10 @@ http://<host>:5173
 
 ## Setup Checks
 
-Use [scripts/check-setup.ps1](./scripts/check-setup.ps1) to validate the local deployment surface before trusting a stack:
+Use [scripts/check_setup.py](../scripts/check_setup.py) to validate the local deployment surface before trusting a stack:
 
 ```powershell
-.\scripts\check-setup.ps1 `
-  -EnvFile .env.production `
-  -ComposeFile docker-compose.prod.yml `
-  -RemoteAgentUrl http://<remote-agent-ip>:9110 `
-  -ControlPlaneUrl http://<control-plane-host>:5173
+python scripts/check_setup.py --env-file .env.production --compose-file docker-compose.prod.yml --remote-agent-url http://<remote-agent-ip>:9110 --control-plane-url http://<control-plane-host>:5173
 ```
 
 The check covers Docker availability, Compose configuration, token presence, auth mode, optional audit signing key, bootstrap config presence, optional SQLite path parent directory, backend readiness, and remote-agent reachability.
@@ -162,7 +184,7 @@ Invoke-RestMethod http://<control-plane-host>:5173/api/integrations/reports/oper
   -Headers @{ "X-Vantage-Api-Key" = "<external-api-token>" }
 ```
 
-Use [docs/integrations/N8N_EXAMPLES.md](./docs/integrations/N8N_EXAMPLES.md) for scheduled pulls, webhook dispatch, router-log import, and Markdown report export examples.
+Use [docs/integrations/N8N_EXAMPLES.md](./integrations/N8N_EXAMPLES.md) for scheduled pulls, webhook dispatch, router-log import, and Markdown report export examples.
 
 If you do not use n8n or cron, enable the built-in report worker:
 
@@ -184,13 +206,13 @@ Invoke-RestMethod http://<control-plane-host>:5173/api/integrations/health
 Generate a replacement agent token without changing files:
 
 ```powershell
-.\scripts\rotate-agent-token.ps1
+python scripts/rotate_agent_token.py
 ```
 
 Apply a new token to `.env.production`:
 
 ```powershell
-.\scripts\rotate-agent-token.ps1 -EnvFile .env.production -Apply
+python scripts/rotate_agent_token.py --env-file .env.production --apply
 ```
 
 Then copy the same value into each protected remote agent env file, restart the backend, restart every `vantage-agent` service, and verify node health. If you use `VANTAGE_AGENT_AUTH_MODE=bearer_or_hmac` during migration, return to `hmac` once all nodes are aligned.
@@ -255,9 +277,7 @@ Invoke-WebRequest http://<remote-agent-ip>:9110/health -SkipHttpErrorCheck
 Run the authenticated health check from the control-plane checkout. The checker generates an HMAC timestamp, nonce, body digest, and signature without printing the token:
 
 ```powershell
-.\scripts\check-setup.ps1 `
-  -EnvFile .env `
-  -RemoteAgentUrl http://<remote-agent-ip>:9110
+python scripts/check_setup.py --env-file .env --remote-agent-url http://<remote-agent-ip>:9110
 ```
 
 The control plane should show the node as healthy:
@@ -278,7 +298,7 @@ The control-plane backend exposes three health endpoints:
 
 Use `/api/health/live` for restart decisions. Use `/api/health/ready` for deployment verification and load-gate checks. A readiness failure returns HTTP `503` and identifies the failed check without exposing secrets, local filesystem paths, or private network configuration.
 
-For public demos, set `VANTAGE_DEMO_MODE=1` and prefer `VANTAGE_ENABLE_BACKGROUND_POLLING=0` so screenshots stay on synthetic state. The setup checker warns if demo mode is enabled during production verification.
+For public demos, set `VANTAGE_DEMO_MODE=1`. Leave polling on: demo mode swaps the observation, not the pipeline, so the console stays live and the freshness states stay truthful. Freezing it would let the seeded snapshot age into `STALE` on camera. The setup checker warns if demo mode is enabled during production verification.
 
 Backend logs are emitted as JSON to stdout so Docker, Portainer, systemd, or a future log collector can ingest them consistently. Each record includes a timestamp, log level, logger name, message, and exception details when present.
 
@@ -309,7 +329,7 @@ Current defaults:
 - keep at most `5000` snapshots per node
 - keep at least `1` snapshot per node
 
-Tune these in [config/vantage.bootstrap.toml](./config/vantage.bootstrap.toml).
+Tune these in [config/vantage.bootstrap.toml](../config/vantage.bootstrap.toml).
 
 ## Database Backup And Restore
 
@@ -317,10 +337,17 @@ SQLite backups should use the SQLite backup API instead of copying the database 
 
 Create a backup from the host path or extracted volume file:
 
+```bash
+mkdir -p backups
+source_db="vantage.sqlite3"
+target_db="backups/vantage-$(date +%Y%m%d-%H%M%S).sqlite3"
+python -c "import sqlite3, sys; src=sqlite3.connect(sys.argv[1]); dst=sqlite3.connect(sys.argv[2]); src.backup(dst); src.close(); dst.close()" "$source_db" "$target_db"
+```
+
 ```powershell
+New-Item -ItemType Directory -Force backups | Out-Null
 $source = "vantage.sqlite3"
 $target = "backups/vantage-$(Get-Date -Format yyyyMMdd-HHmmss).sqlite3"
-New-Item -ItemType Directory -Force backups | Out-Null
 python -c "import sqlite3, sys; src=sqlite3.connect(sys.argv[1]); dst=sqlite3.connect(sys.argv[2]); src.backup(dst); src.close(); dst.close()" $source $target
 ```
 
@@ -368,7 +395,7 @@ See [RELEASE.md](./RELEASE.md).
 Build a local release bundle:
 
 ```powershell
-.\scripts\build-release.ps1 -Version v0.1.0
+python scripts/build_release.py --version v0.1.0
 ```
 
 The bundle is written to `dist/releases/` with a matching `SHA256SUMS.txt`. GitHub Actions also builds and uploads the same artifacts when a `v*` tag is pushed.

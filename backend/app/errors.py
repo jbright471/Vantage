@@ -35,12 +35,32 @@ class OperatorVisibleError(Exception):
         self.operator_message = operator_message
 
 
+class OperatorVisibleValueError(OperatorVisibleError, ValueError):
+    """A validation failure whose message Vantage wrote for the operator."""
+
+
+class UnknownResourceError(OperatorVisibleValueError):
+    """A named schedule, suite, node or model does not exist.
+
+    A distinct type so an API handler can answer 404 by asking what the error
+    is, rather than by matching the start of its message.
+    """
+
+
 class CapabilityHandshakeError(OperatorVisibleError, ValueError):
     """A model answered the capability handshake with something unexpected."""
 
 
 class ResponseTooLargeError(OperatorVisibleError, RuntimeError):
     """A model returned more than the configured response ceiling allows."""
+
+
+class NoEnabledEndpointsError(OperatorVisibleError, RuntimeError):
+    """Every configured endpoint for this operation is disabled."""
+
+
+class LocalEvalEndpointsExhausted(OperatorVisibleError, RuntimeError):
+    """Every enabled local endpoint was tried and each one failed."""
 
 
 # Keyed by exception class name so that nothing flows from the exception object

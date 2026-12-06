@@ -37,8 +37,11 @@ def test_linux_agent_service_has_a_read_only_system_boundary() -> None:
 
 
 def test_setup_checker_can_verify_hmac_agents() -> None:
-    checker = (ROOT / "scripts" / "check-setup.ps1").read_text(encoding="utf-8")
+    # The checker's logic lives in Python so it runs without PowerShell; the
+    # .ps1 beside it is a wrapper. tests/scripts/test_setup_scripts.py asserts
+    # the signing scheme itself still matches agent/app/auth.py.
+    checker = (ROOT / "scripts" / "check_setup.py").read_text(encoding="utf-8")
 
-    assert "HMACSHA256" in checker
+    assert "hashlib.sha256" in checker
     assert "X-Vantage-Signature" in checker
     assert "HMAC mode configured; verify" not in checker

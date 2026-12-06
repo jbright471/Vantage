@@ -42,7 +42,7 @@ The release script replaces the live bootstrap config with `config/vantage.boots
 ## Build Locally
 
 ```powershell
-.\scripts\build-release.ps1 -Version v0.1.0
+python scripts/build_release.py --version v0.1.0
 ```
 
 Output:
@@ -85,23 +85,29 @@ The GitHub Pages workflow publishes public-safe product assets from `docs/produc
 1. Confirm tests and builds pass locally.
 2. Back up any live SQLite database before updating.
 3. Update `ROADMAP.md`, `OPERATIONS.md`, `SECURITY.md`, and relevant contract docs.
-4. Update `CHANGELOG.md` and draft release notes from `RELEASE_ANNOUNCEMENT_TEMPLATE.md`.
-5. Run demo mode and capture any screenshots using `SCREENSHOTS.md`.
-6. Run `.\scripts\build-release.ps1 -Version <version>`.
-7. Inspect the generated zip and confirm no secrets or local IPs are present.
-8. Run through `docs/security/RELEASE_SECURITY_CHECKLIST.md`.
-9. Verify the GitHub security workflow is green for the exact commit and retain its SBOM artifacts.
-10. Verify `scripts/verify-audit-bundle.py` is included if signed bundle exports are part of the release promise.
-11. Complete the unchecked external-host items in `docs/architecture/V1_MULTI_NODE_ACCEPTANCE.md`: a clean external-user Linux install, the starter eval suite, and source-scoped denial from an unrelated LAN address. The Bastet upgrade and restart-recovery paths are verified.
-12. Verify the checksum file exists.
-13. Tag the release:
+4. Update `CHANGELOG.md` and draft release notes from `RELEASE_ANNOUNCEMENT_TEMPLATE.md`. Finished notes and community drafts go under `releases/`; `releases/V1.0.0_RELEASE_NOTES.md` and `releases/V1.0.0_ANNOUNCEMENT.md` are the worked examples.
+5. Rehearse the operator install from the generated bundle, not from the checkout, and record the timings, the decisions the docs leave to the operator, and what the rehearsal is not evidence for. `releases/V1_INSTALL_REHEARSAL.md` is the v1.0.0 record.
+6. Run demo mode and capture any screenshots using `SCREENSHOTS.md`.
+7. Run `python scripts/build_release.py --version <version>`.
+8. Inspect the generated zip and confirm no secrets or local IPs are present.
+9. Run through `docs/security/RELEASE_SECURITY_CHECKLIST.md`.
+10. Verify the GitHub security workflow is green for the exact commit and retain its SBOM artifacts.
+11. Verify `scripts/verify-audit-bundle.py` is included if signed bundle exports are part of the release promise.
+12. Complete the unchecked external-host items in `docs/architecture/V1_MULTI_NODE_ACCEPTANCE.md`: a clean external-user Linux install, the starter eval suite, and source-scoped denial from an unrelated LAN address. The authorized-worker upgrade and restart-recovery paths are verified.
+13. Verify the checksum file exists.
+14. Tag the release:
+
+An annotated tag, so the release carries a message and an author:
 
 ```powershell
-git tag v0.1.0
-git push origin v0.1.0
+git tag -a v1.0.0 -m "Vantage v1.0.0"
+git push origin v1.0.0
 ```
 
-14. Verify the GitHub release contains the zip and `SHA256SUMS.txt`.
+Tag the commit on the default branch. The workflow builds the images it publishes from
+the tagged tree, so a tag on a branch that has not merged yet publishes that branch.
+
+15. Verify the GitHub release contains the zip and `SHA256SUMS.txt`.
 
 Optional local scan:
 
@@ -118,12 +124,12 @@ The scan should not find real local addresses, local Windows paths, or populated
 
 1. Extract the release zip on the deployment host.
 2. Copy `.env.production.example` to `.env.production`.
-3. Run `scripts/rotate-agent-token.ps1 -EnvFile .env.production -Apply`.
-4. Run `scripts/rotate-control-plane-secrets.ps1 -EnvFile .env.production -Apply -IncludeAuditSigningKey`.
+3. Run `python scripts/rotate_agent_token.py --env-file .env.production --apply`.
+4. Run `python scripts/rotate_control_plane_secrets.py --env-file .env.production --apply --include-audit-signing-key`.
 5. Preserve the generated `VANTAGE_AUDIT_SIGNING_KEY` so previously exported bundles remain verifiable.
 6. Optionally generate and set `VANTAGE_EXTERNAL_API_TOKEN` before connecting n8n or scripts.
 7. Edit `config/vantage.bootstrap.toml`.
-8. Run `scripts/check-setup.ps1 -EnvFile .env.production`.
+8. Run `python scripts/check_setup.py --env-file .env.production`.
 9. Start:
 
 ```powershell
@@ -143,9 +149,8 @@ For a public-safe demo instance:
 ```powershell
 Copy-Item .env.example .env
 Add-Content .env "VANTAGE_DEMO_MODE=1"
-Add-Content .env "VANTAGE_ENABLE_BACKGROUND_POLLING=0"
-.\scripts\rotate-agent-token.ps1 -EnvFile .env -Apply
-.\scripts\rotate-control-plane-secrets.ps1 -EnvFile .env -Apply -IncludeAuditSigningKey
+python scripts/rotate_agent_token.py --env-file .env --apply
+python scripts/rotate_control_plane_secrets.py --env-file .env --apply --include-audit-signing-key
 docker compose up --build -d
 ```
 

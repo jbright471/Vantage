@@ -13,7 +13,7 @@
     "limitations": [
       "The deleted remote release asset was unavailable for rescanning.",
       "CodeQL and dependency review require a GitHub-hosted workflow run before they are verified.",
-      "Bastet was explicitly authorized and exercised as an upgrade target; no clean external-user host, unrelated LAN source, SMTP server, or webhook receiver was contacted."
+      "A private-LAN Pop!_OS worker was explicitly authorized and exercised as an upgrade target; no clean external-user host, unrelated LAN source, SMTP server, or webhook receiver was contacted."
     ]
   },
   "findings": [
@@ -163,7 +163,7 @@
       "confidence": "confirmed",
       "status": "fixed",
       "locations": [
-        "scripts/build-release.ps1"
+        "scripts/build_release.py"
       ],
       "root_cause": "Recursive directory copies included local untracked content.",
       "impact": "Release contamination, stale code, local metadata, or secret leakage.",
@@ -248,7 +248,7 @@
       "status": "fixed",
       "locations": [
         "deploy/agent/install.sh",
-        "OPERATIONS.md",
+        "docs/OPERATIONS.md",
         "frontend/src/features/onboarding/SetupWizardDrawer.tsx"
       ],
       "root_cause": "The documented install command accepted the long-lived shared agent token inline and new-install examples selected bearer mode.",
@@ -319,7 +319,7 @@
       "owner": "release-owner",
       "status": "open",
       "action": "Complete docs/architecture/V1_MULTI_NODE_ACCEPTANCE.md on a clean separate Linux worker, including the starter eval suite and firewall denial from an unrelated LAN address.",
-      "reason": "The Bastet legacy-agent upgrade, signed health, GPU/model inventory, capability check, source-restricted systemd policy, and restart recovery pass; a clean external-user install and unrelated-source denial remain unverified."
+      "reason": "The authorized worker's legacy-agent upgrade, signed health, GPU/model inventory, capability check, source-restricted systemd policy, and restart recovery pass; a clean external-user install and unrelated-source denial remain unverified."
     }
   ],
   "verification": {
@@ -327,7 +327,7 @@
     "frontend_tests": "56 passed",
     "browser_e2e": "2 passed; updated setup-wizard Linux/HMAC workflow included",
     "isolated_agent_hmac": "authenticated health passed with matching node_id",
-    "bastet_agent_upgrade": "authorized Pop!_OS upgrade passed HMAC health, two-GPU/two-model inventory, deterministic Gemma capability check, systemd source restriction, and restart recovery",
+    "authorized_worker_agent_upgrade": "authorized Pop!_OS upgrade passed HMAC health, two-GPU/two-model inventory, deterministic Gemma capability check, systemd source restriction, and restart recovery",
     "npm_audit": "0 vulnerabilities",
     "pip_audit": "0 vulnerabilities",
     "osv_scanner": "0 vulnerabilities",
