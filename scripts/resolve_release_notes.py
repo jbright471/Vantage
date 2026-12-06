@@ -14,17 +14,35 @@ make the pipeline resolve the notes itself and stop when it cannot.
 
 This runs in the build job, before any image or release is published. A missing
 or empty notes file fails the run while nothing has been made public yet.
+
+It also rewrites the links. A release page is not served from the directory the
+notes live in: GitHub resolves a relative link in a release body against
+`/<owner>/<repo>/blob/<tag>/`, so `../RELEASE.md` becomes
+`/<owner>/<repo>/blob/RELEASE.md`, which has no ref in it at all. Every one of
+the nine links in the v1.0.0 notes broke that way on the published page while
+being correct in the repository. The notes keep their repository-relative
+links, which is what makes them readable in the tree and checkable by
+`tests/scripts/test_doc_links.py`, and the published copy gets absolute
+tag-pinned URLs instead.
 """
 
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
-import shutil
+import os
+from pathlib import Path, PurePosixPath
+import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-NOTES_DIR = Path("docs/releases")
+NOTES_DIR = PurePosixPath("docs/releases")
+
+# `[text](target)` or `[text](target "title")`. Reference-style links and bare
+# autolinks carry no relative target, so they are left alone by construction.
+LINK = re.compile(r"(?P<prefix>\[[^\]]*\]\()(?P<target>[^)\s]+)(?P<title>\s+\"[^\"]*\")?(?P<suffix>\))")
+
+# Anything already addressable from anywhere, plus in-page anchors.
+ABSOLUTE = re.compile(r"^(?:[a-z][a-z0-9+.-]*:|//|#)", re.IGNORECASE)
 
 
 def normalize_version(version: str) -> str:
@@ -67,10 +85,84 @@ def resolve(version: str, root: Path = ROOT) -> Path:
     return path
 
 
+def repository_path(target: str) -> PurePosixPath:
+    """Where `target`, written inside `docs/releases/`, points from the repository root.
+
+    Resolved by hand rather than with `os.path.normpath`, which uses the host
+    separator: on Windows it turns `docs/RELEASE.md` into `docs\\RELEASE.md`,
+    and a backslash in a URL is not a path separator. The release bundle has
+    already shipped one Windows-only path fault; this is the same shape.
+    """
+    parts: list[str] = []
+    for part in (NOTES_DIR / target).parts:
+        if part == ".":
+            continue
+        if part == "..":
+            if not parts:
+                raise ValueError(f"link {target!r} points outside the repository")
+            parts.pop()
+            continue
+        parts.append(part)
+
+    if not parts:
+        raise ValueError(f"link {target!r} resolves to the repository root, not a file")
+    return PurePosixPath(*parts)
+
+
+def absolutize_links(text: str, repo_url: str, ref: str, root: Path = ROOT) -> str:
+    """Rewrite repository-relative links to absolute, ref-pinned URLs.
+
+    Pinned to the ref rather than to the default branch, so a link read in
+    v1.0.0's notes keeps showing the file as v1.0.0 shipped it.
+
+    A link whose target does not exist is an error. That is the same class of
+    fault as the empty body: something a reader discovers and the pipeline
+    does not.
+    """
+    broken: list[str] = []
+
+    def rewrite(match: re.Match[str]) -> str:
+        target = match.group("target")
+        if ABSOLUTE.match(target):
+            return match.group(0)
+
+        path_part, _, anchor = target.partition("#")
+        if not path_part:
+            return match.group(0)
+
+        resolved = repository_path(path_part)
+        if not (root / resolved).exists():
+            broken.append(f"{target} -> {resolved.as_posix()}")
+            return match.group(0)
+
+        url = f"{repo_url.rstrip('/')}/blob/{ref}/{resolved.as_posix()}"
+        if anchor:
+            url = f"{url}#{anchor}"
+        return f"{match.group('prefix')}{url}{match.group('title') or ''}{match.group('suffix')}"
+
+    rewritten = LINK.sub(rewrite, text)
+
+    if broken:
+        listed = "\n".join(f"  {entry}" for entry in broken)
+        raise ValueError(f"the release notes link to files that do not exist:\n{listed}")
+
+    return rewritten
+
+
+def default_repo_url() -> str | None:
+    server = os.environ.get("GITHUB_SERVER_URL")
+    repository = os.environ.get("GITHUB_REPOSITORY")
+    if server and repository:
+        return f"{server.rstrip('/')}/{repository}"
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--version", required=True, help="the release version or tag, e.g. v1.0.0")
-    parser.add_argument("--output", help="copy the notes here, for the publish job to read")
+    parser.add_argument("--output", help="write the publishable notes here, for the publish job to read")
+    parser.add_argument("--repo-url", default=default_repo_url(), help="e.g. https://github.com/owner/repo")
+    parser.add_argument("--ref", help="the ref to pin links to; defaults to the version as given")
     args = parser.parse_args(argv)
 
     try:
@@ -82,11 +174,30 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"release notes for {args.version}: {path.relative_to(ROOT).as_posix()}")
 
-    if args.output:
-        destination = Path(args.output)
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(path, destination)
-        print(f"staged at {destination.as_posix()} ({destination.stat().st_size} bytes)")
+    if not args.output:
+        return 0
+
+    if not args.repo_url:
+        print(
+            "::error::--repo-url is required to publish notes (or GITHUB_SERVER_URL and "
+            "GITHUB_REPOSITORY in the environment): the notes' relative links do not work "
+            "on a release page and have to be rewritten.",
+            file=sys.stderr,
+        )
+        return 1
+
+    try:
+        body = absolutize_links(path.read_text(encoding="utf-8"), args.repo_url, args.ref or args.version)
+    except ValueError as exc:
+        print(f"::error::{exc}", file=sys.stderr)
+        return 1
+
+    destination = Path(args.output)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(body, encoding="utf-8")
+    print(
+        f"staged at {destination.as_posix()} ({destination.stat().st_size} bytes), links pinned to {args.ref or args.version}"
+    )
 
     return 0
 
