@@ -85,7 +85,7 @@ The GitHub Pages workflow publishes public-safe product assets from `docs/produc
 1. Confirm tests and builds pass locally.
 2. Back up any live SQLite database before updating.
 3. Update `ROADMAP.md`, `OPERATIONS.md`, `SECURITY.md`, and relevant contract docs.
-4. Update `CHANGELOG.md` and draft release notes from `RELEASE_ANNOUNCEMENT_TEMPLATE.md`. Finished notes and community drafts go under `releases/`; `releases/V1.0.0_RELEASE_NOTES.md` and `releases/V1.0.0_ANNOUNCEMENT.md` are the worked examples.
+4. Update `CHANGELOG.md` and draft release notes from `RELEASE_ANNOUNCEMENT_TEMPLATE.md`. Finished notes and community drafts go under `releases/`; `releases/V1.0.0_RELEASE_NOTES.md` and `releases/V1.0.0_ANNOUNCEMENT.md` are the worked examples. The notes filename is load-bearing: the release workflow publishes `docs/releases/V<version>_RELEASE_NOTES.md` as the release body and fails the build if it is missing or empty, so a tag cannot ship a blank release page. The test suite enforces the same thing for whatever version `CHANGELOG.md` names, so the file has to exist before the tag does. Write links in the notes as ordinary repository-relative links; staging rewrites them to absolute tag-pinned URLs, because a relative link in a release body resolves against the release page rather than the notes' own directory, and a link to a file that does not exist fails the build.
 5. Rehearse the operator install from the generated bundle, not from the checkout, and record the timings, the decisions the docs leave to the operator, and what the rehearsal is not evidence for. `releases/V1_INSTALL_REHEARSAL.md` is the v1.0.0 record.
 6. Run demo mode and capture any screenshots using `SCREENSHOTS.md`.
 7. Run `python scripts/build_release.py --version <version>`.
@@ -107,7 +107,7 @@ git push origin v1.0.0
 Tag the commit on the default branch. The workflow builds the images it publishes from
 the tagged tree, so a tag on a branch that has not merged yet publishes that branch.
 
-15. Verify the GitHub release contains the zip and `SHA256SUMS.txt`.
+15. Verify the GitHub release contains the zip, `SHA256SUMS.txt`, and the release notes as its body. v1.0.0 shipped with an empty body: everything attached, nothing written, and no step here that would have noticed. The workflow now supplies the body, so this is a check that it worked rather than a prompt to paste anything.
 
 Optional local scan:
 

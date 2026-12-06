@@ -6,6 +6,11 @@ This project follows a pragmatic Keep a Changelog style and uses semantic versio
 
 ## [Unreleased]
 
+### Fixed
+
+- The release workflow publishes the release notes as the release body. v1.0.0 published with an empty body because `release.yml` attached the bundle and checksums but never passed a body, so the public page was a bare title and two download links. The notes are now resolved in the build job, before any image or release is published, and a missing or empty notes file fails the run; the test suite requires a notes file for whatever version `CHANGELOG.md` names, so the gap cannot reach a tag.
+- Links in a published release body resolve. A release page is not served from the directory the notes live in, so the notes' repository-relative links published broken: GitHub resolves them against `/<owner>/<repo>/blob/<tag>/`, which turned `../RELEASE.md` into a URL with no ref in it. Staging now rewrites them to absolute, tag-pinned repository URLs, and a link to a file that does not exist fails the build instead of publishing a 404.
+
 ## [1.0.0] - 2026-12-05
 
 ### Added
