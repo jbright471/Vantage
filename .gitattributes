@@ -1,0 +1,15 @@
+# Keep git's own normalisation on: text files are stored with LF.
+* text=auto
+
+# These are executed or sourced on Linux, and a trailing carriage return breaks
+# them there. A clean install of the v1.0.0 bundle built on Windows failed at
+# the installer's second line, because bash read `set -euo pipefail\r` and
+# reported `pipefail: invalid option name`. The shebang carries the same CR, so
+# running the script directly fails with a bad interpreter instead.
+#
+# Git stores these as LF either way; what this fixes is the working tree a
+# Windows checkout produces, and therefore any release bundle built from one.
+*.sh text eol=lf
+Dockerfile* text eol=lf
+.env.example text eol=lf
+.env.production.example text eol=lf

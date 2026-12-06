@@ -179,16 +179,26 @@ def get_health() -> dict:
 
 
 def get_gpu_stats() -> list[dict]:
-    result = subprocess.run(
-        [
-            "nvidia-smi",
-            "--query-gpu=name,memory.total,temperature.gpu",
-            "--format=csv,noheader,nounits",
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    try:
+        result = subprocess.run(
+            [
+                "nvidia-smi",
+                "--query-gpu=name,memory.total,temperature.gpu",
+                "--format=csv,noheader,nounits",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except FileNotFoundError:
+        # No nvidia-smi means no NVIDIA GPUs to report, which is a fact about
+        # the host and not a collection failure. Raising here made every
+        # CPU-only worker report an error, and an errored snapshot has its
+        # model inventory discarded by the control plane.
+        #
+        # nvidia-smi present but failing is a different matter and still raises:
+        # that is a driver or permission problem an operator needs to see.
+        return []
     rows = []
     for line in result.stdout.strip().splitlines():
         if not line.strip():
