@@ -1,4 +1,4 @@
-# Product-Ready Install Walkthrough
+# Install Walkthrough Video Script
 
 Use this as the script and shot list for a short install video. It is written for a public-safe demo, not a private production deployment.
 

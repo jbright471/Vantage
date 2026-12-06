@@ -389,9 +389,45 @@ See [LOCAL_NODE_AGENT.md](./LOCAL_NODE_AGENT.md).
 
 The short rule: do not make the Docker backend privileged just to restart host services or collect low-level hardware data. If Vantage needs host-level remediation on the control-plane machine, install a local systemd-managed agent and expose only narrow, allowlisted actions through authenticated HTTP.
 
+## Operator Install From Bundle
+
+1. Extract the release zip on the deployment host.
+2. Copy `.env.production.example` to `.env.production`.
+3. Run `python scripts/rotate_agent_token.py --env-file .env.production --apply`.
+4. Run `python scripts/rotate_control_plane_secrets.py --env-file .env.production --apply --include-audit-signing-key`.
+5. Preserve the generated `VANTAGE_AUDIT_SIGNING_KEY` so previously exported bundles remain verifiable.
+6. Optionally generate and set `VANTAGE_EXTERNAL_API_TOKEN` before connecting n8n or scripts.
+7. Edit `config/vantage.bootstrap.toml`.
+8. Run `python scripts/check_setup.py --env-file .env.production`.
+9. Start:
+
+```powershell
+docker compose -f docker-compose.prod.yml --env-file .env.production up --build -d
+```
+
+10. Verify through the published frontend:
+
+```powershell
+Invoke-RestMethod http://<control-plane-host>:5173/api/health/ready
+```
+
+## Public Demo From Source
+
+For a public-safe demo instance:
+
+```powershell
+Copy-Item .env.example .env
+Add-Content .env "VANTAGE_DEMO_MODE=1"
+python scripts/rotate_agent_token.py --env-file .env --apply
+python scripts/rotate_control_plane_secrets.py --env-file .env --apply --include-audit-signing-key
+docker compose up --build -d
+```
+
+This keeps screenshots and walkthroughs on synthetic state instead of real homelab telemetry.
+
 ## Release Artifacts
 
-See [RELEASE.md](./RELEASE.md).
+How a release is cut, tagged and published is a maintainer process and lives in the repository at [RELEASE.md](./RELEASE.md); it is not part of the release bundle, because nothing in it is needed to run Vantage.
 
 Build a local release bundle:
 
