@@ -1,6 +1,6 @@
 # ADR-002: Base-image pinning and patch currency
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-06
 
 ## Context
@@ -23,7 +23,8 @@ Keep the digest pins. Reproducibility of the published artifact is worth more th
 
 Change how patches arrive on top of the pin:
 
-- **Replace the static `--only-upgrade` list with a blanket upgrade** in `Dockerfile.backend.prod`. A list of package names cannot cover a CVE in a package nobody has heard of yet, and the failure is silent — the step succeeds while fixing nothing. A blanket upgrade applies whatever Debian has fixed at build time, with no list to maintain.
+- **Replace the static `--only-upgrade` list with a blanket upgrade** in `Dockerfile.backend.prod` and `Dockerfile.backend`. A list of package names cannot cover a CVE in a package nobody has heard of yet, and the failure is silent — the step succeeds while fixing nothing. A blanket upgrade applies whatever Debian has fixed at build time, with no list to maintain. Both backend images do this now, and a guard test fails if `--only-upgrade` returns or if either image stops upgrading at all.
+- **Take the digest that was already available.** The backend base moved from `51dafde…` to `f57c4c2…`, the current `python:3.14-slim`. That digest had been published and unclaimed because declining the `3.15-slim` tag bumps left no path to it. A guard test also fails if the two backend Dockerfiles ever pin different bases, since a bump touches one file and a reviewer has no reason to open the other.
 - **Treat a Dependabot tag bump as a decision to make, not a notification to close.** Closing #42 and #46 was right on the merits and wrong in effect, because it left the base frozen. When a tag bump is declined, refresh the digest within the current tag in the same action, so declining the Python version does not also decline two months of security fixes.
 - **Let #62 be the backstop.** The weekly scheduled scan files and closes one `base-image-cves` issue. That is the signal that a refresh is due; it is deliberately not a CI failure, because a pull request author cannot act on it and should not be blocked by it.
 
