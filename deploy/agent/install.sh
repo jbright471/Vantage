@@ -42,6 +42,20 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 1
 fi
 
+# Debian, Ubuntu and Mint ship ensurepip in a separate package, so python3 can
+# be present while `python3 -m venv` cannot finish. Check it here rather than
+# failing eighty lines later inside venv creation, where the error tells the
+# operator to recreate a virtual environment that was never creatable.
+if ! python3 -c 'import ensurepip' >/dev/null 2>&1; then
+  python_series="$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
+  echo "python3 is installed but cannot create virtual environments: the ensurepip module is missing." >&2
+  echo "On Debian, Ubuntu and Mint, install it first:" >&2
+  echo "    sudo apt install python3-venv" >&2
+  echo "or, if that package is not found on your release:" >&2
+  echo "    sudo apt install python${python_series}-venv" >&2
+  exit 1
+fi
+
 if [[ ! "${INSTALL_DIR}" =~ ^/[A-Za-z0-9._/-]+$ ]] || [[ "${INSTALL_DIR}" =~ ^/(|opt|usr|var|etc|home|root)$ ]]; then
   echo "VANTAGE_INSTALL_DIR must be a narrow absolute path such as /opt/vantage." >&2
   exit 1
