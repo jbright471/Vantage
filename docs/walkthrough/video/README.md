@@ -4,6 +4,8 @@ This folder is a lightweight scaffold for generating a product walkthrough video
 
 The intended flow is Remotion-compatible, but Vantage does not require Remotion as a runtime dependency. Generate the actual video only when preparing release media and keep raw captures out of git unless they are intentionally small public artifacts.
 
+The shot list and narration it is built from are in [VIDEO_SCRIPT.md](../VIDEO_SCRIPT.md).
+
 ## Release-Safe Capture Mode
 
 Use demo mode for every public video:
