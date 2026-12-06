@@ -42,7 +42,7 @@ The release script replaces the live bootstrap config with `config/vantage.boots
 ## Build Locally
 
 ```powershell
-python scripts/build_release.py --version v0.1.0
+python scripts/build_release.py --version v1.0.0
 ```
 
 Output:
@@ -93,7 +93,7 @@ The GitHub Pages workflow publishes public-safe product assets from `docs/produc
 9. Run through `docs/security/RELEASE_SECURITY_CHECKLIST.md`.
 10. Verify the GitHub security workflow is green for the exact commit and retain its SBOM artifacts.
 11. Verify `scripts/verify-audit-bundle.py` is included if signed bundle exports are part of the release promise.
-12. Complete the unchecked external-host items in `docs/architecture/V1_MULTI_NODE_ACCEPTANCE.md`: a clean external-user Linux install, the starter eval suite, and source-scoped denial from an unrelated LAN address. The authorized-worker upgrade and restart-recovery paths are verified.
+12. Confirm every item in `docs/architecture/V1_MULTI_NODE_ACCEPTANCE.md` is checked and carries its redacted evidence. All ten were closed for v1.0.0, the last two being a clean external-user Linux install with the starter eval suite, and source-scoped denial from an unrelated LAN address. Re-run the ones a release could regress rather than trusting the ticks: an item is evidence that something was true once, not that it still is.
 13. Verify the checksum file exists.
 14. Tag the release:
 
@@ -119,39 +119,3 @@ Remove-Item $extract -Recurse -Force
 ```
 
 The scan should not find real local addresses, local Windows paths, or populated token values. Placeholder examples are acceptable.
-
-## Operator Install From Bundle
-
-1. Extract the release zip on the deployment host.
-2. Copy `.env.production.example` to `.env.production`.
-3. Run `python scripts/rotate_agent_token.py --env-file .env.production --apply`.
-4. Run `python scripts/rotate_control_plane_secrets.py --env-file .env.production --apply --include-audit-signing-key`.
-5. Preserve the generated `VANTAGE_AUDIT_SIGNING_KEY` so previously exported bundles remain verifiable.
-6. Optionally generate and set `VANTAGE_EXTERNAL_API_TOKEN` before connecting n8n or scripts.
-7. Edit `config/vantage.bootstrap.toml`.
-8. Run `python scripts/check_setup.py --env-file .env.production`.
-9. Start:
-
-```powershell
-docker compose -f docker-compose.prod.yml --env-file .env.production up --build -d
-```
-
-10. Verify through the published frontend:
-
-```powershell
-Invoke-RestMethod http://<control-plane-host>:5173/api/health/ready
-```
-
-## Public Demo From Source
-
-For a public-safe demo instance:
-
-```powershell
-Copy-Item .env.example .env
-Add-Content .env "VANTAGE_DEMO_MODE=1"
-python scripts/rotate_agent_token.py --env-file .env --apply
-python scripts/rotate_control_plane_secrets.py --env-file .env --apply --include-audit-signing-key
-docker compose up --build -d
-```
-
-This keeps screenshots and walkthroughs on synthetic state instead of real homelab telemetry.

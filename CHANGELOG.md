@@ -6,9 +6,16 @@ This project follows a pragmatic Keep a Changelog style and uses semantic versio
 
 ## [Unreleased]
 
+### Changed
+
+- The release bundle carries operator documentation only. v1.0.0 shipped 38 markdown files to anyone who downloaded it, including the maintainer's release checklist, the internal multi-node acceptance evidence, the install rehearsal record, the community announcement drafts, a shot list for a promo video, the CI workflows and the pull request template. The bundle is now 25 markdown files, all of them for somebody installing or integrating Vantage; the security record (`SECURITY.md`, the threat model, the audit and the machine-readable findings) stays on purpose, and a guard test fails if maintainer documentation reaches the archive again, or if anything an operator needs stops reaching it.
+- `docs/RELEASE.md` is maintainer process only. It previously mixed that with **Operator Install From Bundle** and **Public Demo From Source**, which are the steps the release notes tell operators to follow; both moved to `docs/OPERATIONS.md`, where operator documentation lives and which the bundle ships.
+- Three documents nothing linked to are reachable again: the single-operator authentication ADR and the action idempotency keys are linked from `docs/ARCHITECTURE.md`, and the mTLS research is linked from the deferred-decisions summary. `docs/walkthrough/INSTALL_WALKTHROUGH.md` is now `VIDEO_SCRIPT.md`, because it reads as an install guide and is a shot list for a video.
+
 ### Fixed
 
 - The release workflow publishes the release notes as the release body. v1.0.0 published with an empty body because `release.yml` attached the bundle and checksums but never passed a body, so the public page was a bare title and two download links. The notes are now resolved in the build job, before any image or release is published, and a missing or empty notes file fails the run; the test suite requires a notes file for whatever version `CHANGELOG.md` names, so the gap cannot reach a tag.
+- The project declares the version it released. `pyproject.toml` and `frontend/package.json` both still read `0.1.0` after v1.0.0 shipped, so `pip show vantage`, the npm metadata and the backend SBOM all reported a pre-1.0 project. The release workflow takes its version from the tag, which is why nothing caught it; the test suite now requires both files to match the newest released version in `CHANGELOG.md`.
 - Links in a published release body resolve. A release page is not served from the directory the notes live in, so the notes' repository-relative links published broken: GitHub resolves them against `/<owner>/<repo>/blob/<tag>/`, which turned `../RELEASE.md` into a URL with no ref in it. Staging now rewrites them to absolute, tag-pinned repository URLs, and a link to a file that does not exist fails the build instead of publishing a 404.
 
 ## [1.0.0] - 2026-12-05

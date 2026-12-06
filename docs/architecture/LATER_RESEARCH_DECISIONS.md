@@ -15,6 +15,7 @@ This document converts the original Later Research list into explicit product an
 | Cross-node model synchronization | Treat as a planning surface first. Do not copy, pull, or delete models until the agent action contract is allowlisted and auditable. | Planned |
 | Host service remediation | Use a privileged local node agent, never a privileged backend container. Every action must be allowlisted, confirmed, idempotent, and recorded as a Run. | Boundary defined |
 | Eval evidence provenance | Treat digest-scoped evidence as queue-time attribution only. Capture and compare the serving digest at execution, and promote digest and suite to indexed Run columns, before claiming proof. | Limitation documented |
+| Optional mTLS for agents | Bearer auth for simple LAN deployments, HMAC for stronger shared-secret ones; reserve mTLS for a multi-operator or less-trusted-network phase. Worked through in [MTLS_RESEARCH.md](../security/MTLS_RESEARCH.md). | Decided, deferred |
 
 ## Rust Remote Agent
 
