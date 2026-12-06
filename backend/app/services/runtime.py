@@ -99,6 +99,13 @@ async def collect_remote_snapshot(node: Node, client: RemoteAgentClient) -> dict
     if isinstance(runs_payload, Exception):
         errors.append({"source": "runs", "error": str(runs_payload)})
 
+    # This status governs whether the control plane trusts the model list well
+    # enough to record placements from it, so it has to describe the model data
+    # rather than every collector. A failed GPU or runs fetch still appears in
+    # `errors` and still marks the node degraded; it no longer erases what the
+    # worker told us it is serving.
+    models_trustworthy = not isinstance(models_payload, Exception) and not isinstance(health_payload, Exception)
+
     return {
         "node_id": node.node_id,
         "captured_at": captured_at,
@@ -106,7 +113,7 @@ async def collect_remote_snapshot(node: Node, client: RemoteAgentClient) -> dict
         "cpu_json": {},
         "memory_json": {},
         "ollama_json": {
-            "status": "error" if errors else "ok",
+            "status": "ok" if models_trustworthy else "error",
             "base_urls": [node.base_url],
             "models": [] if isinstance(models_payload, Exception) else _serialize_remote_models(models_payload),
             "errors": errors,

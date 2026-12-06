@@ -11,6 +11,7 @@ Requirements:
 - Docker Desktop with WSL2 enabled on Windows
 - Git
 - Existing local Ollama-compatible endpoints if you want live model inventory. The default is Ollama's own `http://127.0.0.1:11434`; set `VANTAGE_LOCAL_OLLAMA_BASE_URLS` if a router fronts your endpoints on another port, such as `http://127.0.0.1:11400`.
+- On each remote Linux worker: `python3` **and** its virtual-environment package. Debian, Ubuntu and Mint ship these separately, so a stock install has `python3` but cannot create a virtual environment. Run `sudo apt install python3-venv` before `deploy/agent/install.sh`.
 
 Create a local secret file with independent agent, operator, and session secrets:
 
