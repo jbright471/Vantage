@@ -6,6 +6,10 @@ This project follows a pragmatic Keep a Changelog style and uses semantic versio
 
 ## [Unreleased]
 
+### Fixed
+
+- The release workflow publishes the release notes as the release body. v1.0.0 published with an empty body because `release.yml` attached the bundle and checksums but never passed a body, so the public page was a bare title and two download links. The notes are now resolved in the build job, before any image or release is published, and a missing or empty notes file fails the run; the test suite requires a notes file for whatever version `CHANGELOG.md` names, so the gap cannot reach a tag.
+
 ## [1.0.0] - 2026-12-05
 
 ### Added

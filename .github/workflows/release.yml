@@ -71,6 +71,15 @@ jobs:
           fi
           python scripts/build_release.py --version "$version"
 
+      - name: Stage the release notes
+        # Resolved here rather than in publish-release, so a missing notes file
+        # stops the run before any image or release is published. v1.0.0 went
+        # out with an empty body because nothing checked.
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          TAG_VERSION: ${{ github.ref_name }}
+        run: python scripts/resolve_release_notes.py --version "$TAG_VERSION" --output dist/releases/RELEASE_NOTES.md
+
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -78,6 +87,7 @@ jobs:
           path: |
             dist/releases/*.zip
             dist/releases/SHA256SUMS.txt
+            dist/releases/RELEASE_NOTES.md
 
   publish-images:
     # "Clone the repo and build it" asks more of a stranger than "docker
@@ -140,9 +150,23 @@ jobs:
           name: vantage-release-bundle
           path: dist/releases
 
+      - name: Verify the release notes arrived
+        # The build job proved the notes exist; this proves they survived the
+        # artifact round trip. Without it a staging step that silently stopped
+        # uploading them would publish a blank page again.
+        run: |
+          set -euo pipefail
+          notes="dist/releases/RELEASE_NOTES.md"
+          if [ ! -s "$notes" ]; then
+            echo "::error::$notes is missing or empty; refusing to publish a release with no notes."
+            exit 1
+          fi
+          echo "release notes: $(wc -c <"$notes") bytes, $(wc -l <"$notes") lines"
+
       - name: Publish GitHub release
         uses: softprops/action-gh-release@3d0d9888cb7fd7b750713d6e236d1fcb99157228 # v3.0.2
         with:
+          body_path: dist/releases/RELEASE_NOTES.md
           files: |
             dist/releases/*.zip
             dist/releases/SHA256SUMS.txt
