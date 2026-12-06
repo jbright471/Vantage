@@ -168,3 +168,12 @@ Vantage prefers explicit uncertainty:
 - verified node refresh is an allowlisted remediation action that retries one collector pass and closes the audit `Run` as `success` or `failed`
 - node quarantine is an allowlisted configured-state action that writes a runtime enabled-state override, disables polling, removes the node from routing preference lists, and records the change as an audit `Run`
 - local Ollama endpoint suppression is an allowlisted configured-state action that writes a runtime endpoint override, excludes the endpoint from local polling, capability checks, and eval execution, and records the change as an audit `Run`
+
+## Decision Records
+
+The reasoning behind the shapes above, kept separately so this document stays a
+description of what Vantage is rather than an argument for it:
+
+- [ADR-001: single-operator authentication](./architecture/ADR-001-single-operator-authentication.md) — why there is one operator and no user table
+- [Action idempotency keys](./security/IDEMPOTENCY_KEYS.md) — the key shape every mutating action derives, and the rules a new action has to follow
+- [Later research decisions](./architecture/LATER_RESEARCH_DECISIONS.md) — what was deliberately deferred, and what would have to be true to pick it up

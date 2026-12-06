@@ -46,9 +46,10 @@ FILES = [
 ]
 
 # Paths expanded through `git ls-files`, so only tracked content ships.
+# `.github` is deliberately absent: CI workflows, the issue forms and the pull
+# request template are useful in the repository and meaningless in a download.
 TRACKED_PATHS = [
     "agent",
-    ".github",
     "backend",
     "config",
     "deploy/agent",
@@ -67,6 +68,40 @@ TRACKED_PATHS = [
     "migrations",
     "scripts",
 ]
+
+# Tracked documentation that belongs in the repository and not in a download.
+# `docs` above expands in full, which shipped all of this to operators: the
+# v1.0.0 bundle carried the release checklist, the acceptance evidence, the
+# Show HN draft and a shot list for a promo video. Somebody unzipping Vantage
+# to run it has no use for any of them, and their presence raises a reasonable
+# question about what else in the archive is not meant for them.
+#
+# Security transparency is kept on purpose -- SECURITY.md, the threat model,
+# the audit and the machine-readable findings all stay. What goes is process,
+# internal records and marketing.
+#
+# A trailing slash excludes the whole directory; anything else is an exact
+# repository-relative path.
+NOT_FOR_OPERATORS = (
+    "docs/releases/",  # rehearsal record, release notes, announcement drafts
+    "docs/walkthrough/",  # video script and the scaffold for producing it
+    "docs/RELEASE.md",  # the maintainer's release checklist
+    "docs/RELEASE_ANNOUNCEMENT_TEMPLATE.md",
+    "docs/SCREENSHOTS.md",  # how screenshots get captured for the docs
+    "docs/architecture/V1_MULTI_NODE_ACCEPTANCE.md",  # internal acceptance evidence
+    "docs/architecture/LATER_RESEARCH_DECISIONS.md",  # deferred decisions
+    "docs/security/MTLS_RESEARCH.md",  # research, not shipped behaviour
+    "docs/security/RELEASE_SECURITY_CHECKLIST.md",  # maintainer process
+)
+
+
+def is_for_operators(relative: str) -> bool:
+    """Whether a tracked path belongs in a bundle somebody downloads to run."""
+    path = relative.replace(os.sep, "/")
+    return not any(
+        path.startswith(excluded) if excluded.endswith("/") else path == excluded for excluded in NOT_FOR_OPERATORS
+    )
+
 
 RELEASE_NOTES = """# Vantage Release Bundle
 
@@ -152,7 +187,7 @@ def main(argv: list[str] | None = None) -> int:
     staging.mkdir(parents=True, exist_ok=True)
 
     copied = sum(copy_into(staging, relative) for relative in FILES)
-    tracked = git_tracked(TRACKED_PATHS)
+    tracked = [relative for relative in git_tracked(TRACKED_PATHS) if is_for_operators(relative)]
     copied += sum(copy_into(staging, relative) for relative in tracked)
 
     # Ship the example bootstrap config as the live one so a bundle never
