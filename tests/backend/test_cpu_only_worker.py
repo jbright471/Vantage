@@ -28,7 +28,8 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from backend.app.models import Base, ModelPlacement, Node
+from backend.app.models import Base, ModelPlacement, Node, NodeSnapshot
+from backend.app.services.polling import classify_health
 from backend.app.services.runtime import collect_remote_snapshot, persist_node_observation
 
 AGENT_URL = "http://192.0.2.40:9110"
@@ -87,15 +88,31 @@ def test_a_failed_gpu_probe_does_not_discard_the_model_list() -> None:
 def test_a_failed_gpu_probe_is_still_reported() -> None:
     """Keeping the inventory must not mean hiding the failure.
 
-    The node should still read as degraded and the operator should still be
-    able to see why; the fix narrows what the failure invalidates, not whether
-    it is surfaced.
+    The fix narrows what a failure invalidates, not whether it is surfaced.
     """
     result = snapshot(fail={"gpu"})
 
     sources = [error["source"] for error in result["ollama_json"]["errors"]]
     assert "gpu" in sources
     assert result["gpu_json"] == []
+
+
+def test_a_failed_gpu_probe_still_degrades_the_node() -> None:
+    """The half of this the first fix got wrong.
+
+    Making the inventory survive a failed GPU probe also made the node read as
+    healthy, because `classify_health` looked only at `ollama_json.status`. A
+    broken NVIDIA driver would then stop degrading the node and routing would
+    stop excluding it -- trading a silent empty inventory for a silently
+    healthy broken node.
+
+    The two questions are now answered separately: `status` says whether the
+    model list can be trusted, and health says whether everything the node was
+    asked for actually answered.
+    """
+    assert classify_health(snapshot(fail={"gpu"})) == "degraded"
+    assert classify_health(snapshot(fail={"runs"})) == "degraded"
+    assert classify_health(snapshot()) == "healthy"
 
 
 def test_a_failed_models_fetch_does_invalidate_the_inventory() -> None:
@@ -146,9 +163,13 @@ def test_placements_are_recorded_for_a_worker_with_no_gpu() -> None:
         session.commit()
 
         placements = session.scalars(select(ModelPlacement)).all()
+        stored = session.scalars(select(NodeSnapshot)).all()
 
     assert [placement.model_name for placement in placements] == ["gemma3:1b"]
     assert placements[0].available is True
+    assert [row.health_status for row in stored] == ["degraded"], (
+        "the inventory survives the failed GPU probe, but the node must not read as healthy"
+    )
 
 
 def test_the_agent_reports_no_gpus_rather_than_failing_without_nvidia_smi(monkeypatch) -> None:
