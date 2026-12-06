@@ -42,7 +42,7 @@ The release script replaces the live bootstrap config with `config/vantage.boots
 ## Build Locally
 
 ```powershell
-python scripts/build_release.py --version v0.1.0
+python scripts/build_release.py --version v1.0.0
 ```
 
 Output:
@@ -93,7 +93,7 @@ The GitHub Pages workflow publishes public-safe product assets from `docs/produc
 9. Run through `docs/security/RELEASE_SECURITY_CHECKLIST.md`.
 10. Verify the GitHub security workflow is green for the exact commit and retain its SBOM artifacts.
 11. Verify `scripts/verify-audit-bundle.py` is included if signed bundle exports are part of the release promise.
-12. Complete the unchecked external-host items in `docs/architecture/V1_MULTI_NODE_ACCEPTANCE.md`: a clean external-user Linux install, the starter eval suite, and source-scoped denial from an unrelated LAN address. The authorized-worker upgrade and restart-recovery paths are verified.
+12. Confirm every item in `docs/architecture/V1_MULTI_NODE_ACCEPTANCE.md` is checked and carries its redacted evidence. All ten were closed for v1.0.0, the last two being a clean external-user Linux install with the starter eval suite, and source-scoped denial from an unrelated LAN address. Re-run the ones a release could regress rather than trusting the ticks: an item is evidence that something was true once, not that it still is.
 13. Verify the checksum file exists.
 14. Tag the release:
 

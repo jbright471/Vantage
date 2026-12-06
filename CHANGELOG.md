@@ -9,6 +9,7 @@ This project follows a pragmatic Keep a Changelog style and uses semantic versio
 ### Fixed
 
 - The release workflow publishes the release notes as the release body. v1.0.0 published with an empty body because `release.yml` attached the bundle and checksums but never passed a body, so the public page was a bare title and two download links. The notes are now resolved in the build job, before any image or release is published, and a missing or empty notes file fails the run; the test suite requires a notes file for whatever version `CHANGELOG.md` names, so the gap cannot reach a tag.
+- The project declares the version it released. `pyproject.toml` and `frontend/package.json` both still read `0.1.0` after v1.0.0 shipped, so `pip show vantage`, the npm metadata and the backend SBOM all reported a pre-1.0 project. The release workflow takes its version from the tag, which is why nothing caught it; the test suite now requires both files to match the newest released version in `CHANGELOG.md`.
 - Links in a published release body resolve. A release page is not served from the directory the notes live in, so the notes' repository-relative links published broken: GitHub resolves them against `/<owner>/<repo>/blob/<tag>/`, which turned `../RELEASE.md` into a URL with no ref in it. Staging now rewrites them to absolute, tag-pinned repository URLs, and a link to a file that does not exist fails the build instead of publishing a 404.
 
 ## [1.0.0] - 2026-12-05
