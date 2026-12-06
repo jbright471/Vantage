@@ -396,7 +396,7 @@ See [RELEASE.md](./RELEASE.md).
 Build a local release bundle:
 
 ```powershell
-python scripts/build_release.py --version v0.1.0
+python scripts/build_release.py --version v1.0.0
 ```
 
 The bundle is written to `dist/releases/` with a matching `SHA256SUMS.txt`. GitHub Actions also builds and uploads the same artifacts when a `v*` tag is pushed.
