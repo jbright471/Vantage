@@ -1,4 +1,4 @@
-FROM python:3.14-slim@sha256:51dafde81dbdb6ebde285137a295cf18a47ca95234fe388a343719cb97305b3d
+FROM python:3.14-slim@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604
 
 WORKDIR /app
 
@@ -10,11 +10,12 @@ COPY backend ./backend
 COPY agent ./agent
 COPY config ./config
 
-# Refresh security fixes that can land after the pinned base image was built.
+# Apply every security fix Debian has published since the pinned base was built.
+# Deliberately not a list of package names: ADR-002 records how a hand-written
+# list silently stopped covering new CVEs and left the image two months stale.
+# The digest pin says which base this starts from; the upgrade keeps it patched.
 RUN apt-get update \
-    && DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends --only-upgrade \
-        bsdutils libblkid1 liblastlog2-2 libmount1 libsmartcols1 libuuid1 login mount util-linux \
-        libpcre2-8-0 libssl3t64 openssl openssl-provider-legacy \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade --yes --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && python -m pip install --upgrade pip \
     && python -m pip install --no-cache-dir -e ".[postgres]" watchfiles \

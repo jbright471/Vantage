@@ -6,6 +6,10 @@ This project follows a pragmatic Keep a Changelog style and uses semantic versio
 
 ## [Unreleased]
 
+### Security
+
+- The backend image applies every security fix Debian has published, instead of a hand-written list of package names. The previous `apt-get install --only-upgrade` line named the packages from an earlier round of util-linux and OpenSSL findings, so when the next CVEs landed in `apt`, `libapt-pkg7.0`, `libzstd1` and `zlib1g` the step kept succeeding and fixing nothing. The base digest also moved to the current `python:3.14-slim`, which had been published and unclaimed because declining the `3.15-slim` tag bumps left no path to it. `ADR-002` records why the image went two months unpatched with three mechanisms supposedly keeping it current, and guard tests fail if the named-package upgrade returns, if either backend image stops upgrading, or if the two pin different bases.
+
 ### Changed
 
 - The release bundle carries operator documentation only. v1.0.0 shipped 38 markdown files to anyone who downloaded it, including the maintainer's release checklist, the internal multi-node acceptance evidence, the install rehearsal record, the community announcement drafts, a shot list for a promo video, the CI workflows and the pull request template. The bundle is now 25 markdown files, all of them for somebody installing or integrating Vantage; the security record (`SECURITY.md`, the threat model, the audit and the machine-readable findings) stays on purpose, and a guard test fails if maintainer documentation reaches the archive again, or if anything an operator needs stops reaching it.

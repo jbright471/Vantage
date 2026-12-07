@@ -175,5 +175,6 @@ The reasoning behind the shapes above, kept separately so this document stays a
 description of what Vantage is rather than an argument for it:
 
 - [ADR-001: single-operator authentication](./architecture/ADR-001-single-operator-authentication.md) — why there is one operator and no user table
+- [ADR-002: base-image pinning and patch currency](./architecture/ADR-002-base-image-patching.md) — why the images are pinned by digest, and how patches are supposed to reach them anyway
 - [Action idempotency keys](./security/IDEMPOTENCY_KEYS.md) — the key shape every mutating action derives, and the rules a new action has to follow
 - [Later research decisions](./architecture/LATER_RESEARCH_DECISIONS.md) — what was deliberately deferred, and what would have to be true to pick it up
