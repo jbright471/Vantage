@@ -6,8 +6,13 @@ This project follows a pragmatic Keep a Changelog style and uses semantic versio
 
 ## [Unreleased]
 
+### Added
+
+- A triage of the base-image CVEs the container scan reports, at `docs/security/BASE_IMAGE_CVES.md`. The scan reports 47 HIGH findings in the backend image and that number on its own tells a reader nothing: the 47 rows are 11 distinct CVEs across 18 packages, because Trivy reports a source-package CVE once per shared library built from it, and four util-linux defects account for 36 of the rows. None has a published Debian fix, and none is reachable in a running deployment — the util-linux mount and namespace defects need capabilities the container drops, the three SQLite defects need FTS5 or session changesets that Vantage neither creates nor accepts, and no systemd, Perl or terminal program runs in the image. The document records the method as well as the result, and a guard test fails if the Dockerfiles stop pinning the digest it was assessed against, so a base bump forces a re-triage instead of leaving a stale list of CVE numbers behind — the same decay `ADR-002` records for the package allowlist it replaced.
+
 ### Security
 
+- `SECURITY.md` no longer tells readers the build upgrades "the selected util-linux, PCRE2, and OpenSSL packages". That was the allowlist removed in #63, so the posture document was describing a mechanism the repository no longer had, and the release security checklist now has an explicit `--ignore-unfixed` scan step and a re-triage item for when the base digest moves.
 - The backend image applies every security fix Debian has published, instead of a hand-written list of package names. The previous `apt-get install --only-upgrade` line named the packages from an earlier round of util-linux and OpenSSL findings, so when the next CVEs landed in `apt`, `libapt-pkg7.0`, `libzstd1` and `zlib1g` the step kept succeeding and fixing nothing. The base digest also moved to the current `python:3.14-slim`, which had been published and unclaimed because declining the `3.15-slim` tag bumps left no path to it. `ADR-002` records why the image went two months unpatched with three mechanisms supposedly keeping it current, and guard tests fail if the named-package upgrade returns, if either backend image stops upgrading, or if the two pin different bases.
 
 ### Changed

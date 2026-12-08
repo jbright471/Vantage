@@ -15,7 +15,7 @@ The examples below use `control-plane` as an example control-plane node name and
 - Operator APIs require a high-entropy bearer token or a signed, short-lived browser session; cookie mutations additionally require CSRF validation.
 - Costly LLM/eval endpoints have per-minute, concurrency, output-token, prompt, response, and suite-size bounds.
 - Secrets are supplied through environment files and are ignored by git.
-- Backend image builds apply current Debian updates to the selected util-linux, PCRE2, and OpenSSL packages, because a pinned base digest can lag security fixes. Rebuild images to receive those updates.
+- Backend image builds apply every security fix Debian has published at build time, because a pinned base digest does not receive fixes on its own. This was previously an upgrade of a hand-written list of package names, which stopped covering new CVEs without saying so; `docs/architecture/ADR-002-base-image-patching.md` records why it is now a blanket upgrade. Rebuild images to receive current fixes.
 - Container security CI downloads a fresh Trivy database instead of restoring the daily shared cache, so newly published advisories are checked before merge.
 - Production Compose requires agent, operator, and independent session-signing secrets before startup.
 - Demo mode uses synthetic data and is the recommended way to create public screenshots or reproduction steps.
@@ -126,6 +126,7 @@ Recommended deployment posture:
 - The development Compose file is not hardened for internet exposure.
 - The production Compose file runs non-root with a read-only root filesystem and dropped capabilities, but still assumes trusted LAN or VPN access.
 - SQLite is local and not encrypted by Vantage.
+- The Debian base ships CVEs that Debian has not fixed, so the container scan reports HIGH findings that no rebuild clears. `docs/security/BASE_IMAGE_CVES.md` records how many distinct defects those rows represent, which of them a running deployment could reach, and how to redo that assessment.
 - Optional host-level remediation must go through a future local node agent with explicit allowlists, not a privileged backend container.
 
 ## Reporting Vulnerabilities

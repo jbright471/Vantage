@@ -141,6 +141,7 @@ def test_security_transparency_still_ships(bundle: list[str]) -> None:
         "docs/security/THREAT_MODEL.md",
         "docs/security/SECURITY_AUDIT.md",
         "docs/security/AGENT_AUTH.md",
+        "docs/security/BASE_IMAGE_CVES.md",
         ".security/findings.json",
     ):
         assert name in bundle, f"{name} should still ship"

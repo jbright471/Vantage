@@ -45,4 +45,6 @@ Run this checklist before publishing a GitHub release or sharing a release bundl
 - [ ] Release bundle scan finds no real secrets, local paths, private IPs, or database files.
 - [ ] The SHA-pinned GitHub security workflow is green for the exact release commit.
 - [ ] Gitleaks, dependency review, npm/pip/OSV audits, Semgrep, CodeQL, and Trivy report no blocking findings.
+- [ ] `trivy image --severity HIGH,CRITICAL --ignore-unfixed` on the release backend image prints nothing. Anything it prints has a published Debian fix the build did not pick up.
+- [ ] If the base digest changed since the last release, `BASE_IMAGE_CVES.md` has been re-triaged against the new base rather than left describing the old one.
 - [ ] Backend and frontend CycloneDX SBOM artifacts are retained with the release evidence.

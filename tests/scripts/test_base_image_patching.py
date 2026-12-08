@@ -81,3 +81,55 @@ def test_the_decision_record_is_accepted_and_linked() -> None:
         "the Dockerfiles implement ADR-002, so it is no longer a proposal"
     )
     assert "ADR-002-base-image-patching.md" in (ROOT / "docs/ARCHITECTURE.md").read_text(encoding="utf-8")
+
+
+TRIAGE = ROOT / "docs/security/BASE_IMAGE_CVES.md"
+
+
+def test_the_remaining_findings_are_triaged() -> None:
+    """A count with no triage tells a reader nothing about whether to worry."""
+    assert TRIAGE.is_file(), "the base-image findings should be triaged somewhere a reader can find"
+
+
+def test_the_triage_is_pinned_to_the_base_it_assessed() -> None:
+    """The alarm on a hand-written CVE list.
+
+    This document is exactly the thing ADR-002 warns about: names and numbers
+    written down on one day, silently wrong later. The difference is that
+    bumping the base now fails this test, so a bump has to either re-triage or
+    deliberately re-pin. Without it the triage would decay the same way the
+    `--only-upgrade` list did.
+    """
+    match = PINNED_BASE.search(contents("Dockerfile.backend.prod"))
+    assert match
+    digest = match.group(0).split("@", 1)[1]
+
+    assert digest in TRIAGE.read_text(encoding="utf-8"), (
+        f"the Dockerfiles pin {digest}, which the triage does not mention: "
+        "re-triage against the new base, or re-pin the document to it"
+    )
+
+
+def test_the_triage_is_reachable_from_the_security_entry_points() -> None:
+    """Unlinked security documentation is the same as absent."""
+    security = (ROOT / "SECURITY.md").read_text(encoding="utf-8")
+    adr = (ROOT / "docs/architecture/ADR-002-base-image-patching.md").read_text(encoding="utf-8")
+
+    assert "BASE_IMAGE_CVES.md" in security, "SECURITY.md should point at the triage"
+    assert "BASE_IMAGE_CVES.md" in adr, "ADR-002 should point at the triage of what it leaves behind"
+
+
+def test_security_md_does_not_still_promise_a_package_list() -> None:
+    """SECURITY.md described the mechanism #63 removed.
+
+    It told readers the build upgrades "the selected util-linux, PCRE2, and
+    OpenSSL packages", which was the allowlist whose decay ADR-002 records. A
+    posture document that describes a mechanism the repository no longer has is
+    worse than one that says nothing.
+    """
+    security = (ROOT / "SECURITY.md").read_text(encoding="utf-8")
+
+    assert "selected util-linux, PCRE2, and OpenSSL packages" not in security
+    assert "every security fix Debian has published" in security, (
+        "SECURITY.md should describe the blanket upgrade the Dockerfiles actually run"
+    )

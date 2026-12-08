@@ -32,7 +32,7 @@ Change how patches arrive on top of the pin:
 
 A blanket upgrade costs reproducibility *within* a pinned base: the same Dockerfile and the same base digest can now produce different package versions on different days. That is the trade being made, and it is the right way round — the pin guarantees which base you started from, which is what matters for provenance and for reasoning about an image after the fact; the upgrade guarantees you are not shipping known-fixed holes. Builds also get marginally larger and slower.
 
-It does not make the image CVE-free. Findings with no Debian fix available remain, and they should: the point is that the ones with fixes get them, and the rest are visible in #62 rather than absent from everybody's attention.
+It does not make the image CVE-free. Findings with no Debian fix available remain, and they should: the point is that the ones with fixes get them, and the rest are visible in #62 rather than absent from everybody's attention. Those remaining findings are triaged in [base-image CVEs](../security/BASE_IMAGE_CVES.md), which records how many distinct defects the row count represents and which of them a running deployment could reach; that document is pinned to the base digest, so bumping the base fails its guard test and forces a re-triage.
 
 It does not remove the judgement call on tag bumps. `3.15-slim` is still a decision about which Python the product targets, and should still be made on those grounds. What changes is that making it slowly no longer blocks patching.
 
